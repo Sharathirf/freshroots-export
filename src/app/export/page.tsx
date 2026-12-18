@@ -339,7 +339,13 @@ export default function ExportPage() {
               Export Compliance & Phytosanitary Assurance
             </h2>
             <p className="text-stone-600 text-sm sm:text-base mt-2">
-              Every export consignment is backed by verified government-issued certifications and international biosafety documentation.
+              Every export consignment is backed by verified government-issued certifications and international biosafety documentation.{' '}
+              <Link
+                href="/guides/mandya-mature-coconuts-farm-gate-export-supplier"
+                className="font-bold text-emerald-800 hover:text-emerald-950 underline underline-offset-2"
+              >
+                Read our Mandya Mature Coconuts Farm-Gate Export &amp; FCL Specification Guide →
+              </Link>
             </p>
           </div>
 

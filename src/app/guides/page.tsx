@@ -58,7 +58,7 @@ export default function GuidesPage() {
       <Navbar />
       <CartDrawer />
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         {/* Breadcrumb Bar */}
         <div className="bg-stone-100 border-b border-stone-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
@@ -124,7 +124,7 @@ export default function GuidesPage() {
 
                 <div className="mt-6 pt-4 border-t border-stone-100 flex items-center justify-between">
                   <span className="text-[11px] text-stone-400">
-                    Updated Oct 2026
+                    Updated {new Date(guide.updatedAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
                   </span>
                   <Link
                     href={`/guides/${guide.slug}`}

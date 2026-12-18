@@ -45,9 +45,10 @@ export async function generateMetadata({ params }: GuidePageProps): Promise<Meta
 
   const siteUrl = getSiteUrl();
   const canonicalUrl = `${siteUrl}/guides/${guide.slug}`;
+  const hasBrandInTitle = guide.seoTitle.toLowerCase().includes('freshroots');
 
   return {
-    title: guide.seoTitle,
+    title: hasBrandInTitle ? { absolute: guide.seoTitle } : guide.seoTitle,
     description: guide.metaDescription,
     keywords: guide.keywords,
     alternates: {
@@ -98,6 +99,7 @@ export default async function GuideArticlePage({ params }: GuidePageProps) {
       publishedAt: guide.publishedAt,
       updatedAt: guide.updatedAt,
       authorName: 'FreshRoots Agronomy Research Desk',
+      image: guide.image,
     },
     siteUrl
   );
@@ -124,7 +126,7 @@ export default async function GuideArticlePage({ params }: GuidePageProps) {
       <Navbar />
       <CartDrawer />
 
-      <main className="flex-1 pb-16">
+      <main id="main-content" className="flex-1 pb-16">
         {/* Breadcrumb Bar */}
         <nav aria-label="Breadcrumb" className="bg-stone-100 border-b border-stone-200 py-2.5 px-4 sm:px-6 lg:px-8">
           <div className="max-w-4xl mx-auto flex items-center gap-2 text-xs text-stone-600">
@@ -157,7 +159,7 @@ export default async function GuideArticlePage({ params }: GuidePageProps) {
               {guide.title}
             </h1>
 
-            <div className="p-4 sm:p-5 bg-lime-50/70 border border-lime-200 rounded-2xl text-stone-700 text-sm sm:text-base leading-relaxed">
+            <div className="p-4 sm:p-5 bg-lime-50/70 border border-lime-200 rounded-2xl text-stone-800 text-sm sm:text-base leading-relaxed">
               <strong className="text-stone-900 font-bold block mb-1">Executive Summary:</strong>
               {guide.summary}
             </div>
@@ -172,11 +174,59 @@ export default async function GuideArticlePage({ params }: GuidePageProps) {
                 <h2 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight border-b border-stone-100 pb-3">
                   {sec.heading}
                 </h2>
-                <div className="space-y-3 text-stone-700 text-sm sm:text-base leading-relaxed">
-                  {sec.body.map((p, pIdx) => (
-                    <p key={pIdx}>{p}</p>
-                  ))}
-                </div>
+                {sec.lead && (
+                  <p className="text-stone-900 font-medium text-sm sm:text-base leading-relaxed bg-stone-50 border-l-4 border-[#3b6d11] pl-4 py-2.5 rounded-r-xl">
+                    {sec.lead}
+                  </p>
+                )}
+                {sec.body && sec.body.length > 0 && (
+                  <div className="space-y-3 text-stone-700 text-sm sm:text-base leading-relaxed">
+                    {sec.body.map((p, pIdx) => (
+                      <p key={pIdx}>{p}</p>
+                    ))}
+                  </div>
+                )}
+                {sec.table && (
+                  <div className="overflow-x-auto rounded-2xl border border-stone-200">
+                    <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                      {sec.table.caption && (
+                        <caption className="sr-only">{sec.table.caption}</caption>
+                      )}
+                      <thead>
+                        <tr className="bg-stone-100 border-b border-stone-200 text-stone-800 font-bold">
+                          {sec.table.headers.map((header, hIdx) => (
+                            <th key={hIdx} scope="col" className="p-3 sm:p-4">
+                              {header}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone-100 text-stone-700">
+                        {sec.table.rows.map((row, rIdx) => (
+                          <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-white' : 'bg-stone-50/70'}>
+                            {row.map((cell, cIdx) => (
+                              <td key={cIdx} className={`p-3 sm:p-4 ${cIdx === 0 ? 'font-bold text-stone-900' : ''}`}>
+                                {cell}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {sec.bullets && sec.bullets.length > 0 && (
+                  <ul className="list-disc pl-5 space-y-2 text-stone-700 text-sm sm:text-base leading-relaxed">
+                    {sec.bullets.map((bullet, bIdx) => (
+                      <li key={bIdx}>
+                        {bullet.label && (
+                          <strong className="text-stone-900 font-bold">{bullet.label}: </strong>
+                        )}
+                        <span>{bullet.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </section>
             ))}
           </div>
@@ -184,14 +234,19 @@ export default async function GuideArticlePage({ params }: GuidePageProps) {
           {/* Frequently Asked Questions (FAQ) Section with Schema */}
           {guide.faq && guide.faq.length > 0 && (
             <section className="bg-white p-6 sm:p-8 rounded-3xl border border-stone-200 shadow-sm space-y-6">
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#3b6d11] uppercase tracking-wider">
                   <HelpCircle className="w-4 h-4" />
                   <span>Frequently Asked Questions</span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight">
-                  Expert Answers for Commercial Buyers
+                  {guide.faqHeading || 'Expert Answers for Commercial Buyers'}
                 </h2>
+                {guide.faqIntro && (
+                  <p className="text-stone-800 font-medium text-sm sm:text-base leading-relaxed bg-stone-50 border-l-4 border-[#3b6d11] pl-4 py-2.5 rounded-r-xl">
+                    {guide.faqIntro}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-4">

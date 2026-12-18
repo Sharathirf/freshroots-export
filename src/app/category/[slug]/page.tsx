@@ -273,13 +273,24 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
                   Understand moisture thresholds, AGMARK/APMC grading guidelines, packing protocols, and laboratory test parameters before placing bulk consignments.
                 </p>
               </div>
-              <Link
-                href={`/guides/${category.relatedGuideSlug}`}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-lime-400 hover:bg-lime-300 text-stone-950 font-extrabold text-xs sm:text-sm transition shadow shrink-0"
-              >
-                <span>Read Technical Guide</span>
-                <ChevronRight className="w-4 h-4 text-stone-950" />
-              </Link>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <Link
+                  href={`/guides/${category.relatedGuideSlug}`}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-lime-400 hover:bg-lime-300 text-stone-950 font-extrabold text-xs sm:text-sm transition shadow shrink-0"
+                >
+                  <span>Read Technical Guide</span>
+                  <ChevronRight className="w-4 h-4 text-stone-950" />
+                </Link>
+                {category.slug === 'mature-coconut' && (
+                  <Link
+                    href="/guides/mandya-mature-coconuts-farm-gate-export-supplier"
+                    className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/25 text-white font-bold text-xs sm:text-sm transition shrink-0"
+                  >
+                    <span>Mandya FCL Export Guide</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </Link>
+                )}
+              </div>
             </div>
           </section>
         )}

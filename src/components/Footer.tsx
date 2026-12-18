@@ -171,6 +171,7 @@ export default function Footer() {
             <ul className="space-y-2 text-stone-300">
               <li><Link href="/export" className="text-lime-300 font-semibold hover:text-white transition">Global Agri-Export Desk</Link></li>
               <li><Link href="/export/ball-copra-india" className="text-lime-300 font-semibold hover:text-white transition">Tiptur Ball Copra Export (FCL)</Link></li>
+              <li><Link href="/guides/mandya-mature-coconuts-farm-gate-export-supplier" className="text-lime-300 font-semibold hover:text-white transition">Mandya Mature Coconut Supplier Guide</Link></li>
               <li><Link href="/wholesale/mandi-rates" className="text-lime-300 font-semibold hover:text-white transition">Live Mandi Rates Hub</Link></li>
               <li><Link href="/rfq" className="text-amber-300 font-semibold hover:text-white transition">Request Wholesale RFQ</Link></li>
               <li><Link href="/guides" className="hover:text-white transition">Guides &amp; Quality Standards</Link></li>

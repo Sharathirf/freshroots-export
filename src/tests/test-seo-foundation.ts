@@ -151,7 +151,12 @@ async function runSeoTests() {
     assert.ok(Array.isArray(prodRules.disallow), 'Production robots must have disallow rules');
     assert.ok(prodRules.disallow.includes('/admin'), 'Production must disallow /admin');
     assert.ok(prodRules.disallow.includes('/api/'), 'Production must disallow /api/');
-    assert.ok(prodRobots.sitemap?.includes('/sitemap.xml'), 'Production robots must point to sitemap.xml');
+    const sitemapList = Array.isArray(prodRobots.sitemap)
+      ? prodRobots.sitemap
+      : prodRobots.sitemap
+      ? [prodRobots.sitemap]
+      : [];
+    assert.ok(sitemapList.some((entry) => entry.includes('/sitemap.xml')), 'Production robots must point to sitemap.xml');
 
     // Restore
     if (originalEnv) process.env.APP_ENV = originalEnv;
@@ -169,19 +174,23 @@ async function runSeoTests() {
     const stagingSitemap = sitemap();
     assert.equal(stagingSitemap.length, 0, 'Staging sitemap must be empty array');
 
-    // Simulate production: must return 9 static + 7 categories + 16 products + 5 guides + 3 hubs (copra, mandi, rfq) + 12 corridors = 52 total entries
+    // Simulate production: must return 10 static (incl. /about) + 7 categories + 16 products + 6 guides + 3 hubs (copra, mandi, rfq) + 12 corridors = 54 total entries
     delete process.env.APP_ENV;
     delete process.env.VERCEL_ENV;
     (process.env as any).NODE_ENV = 'production';
     const prodSitemap = sitemap();
-    assert.equal(prodSitemap.length, 52, `Expected 52 sitemap items (9 static + 7 categories + 16 products + 5 guides + 3 hubs + 12 corridors), got ${prodSitemap.length}`);
+    assert.equal(prodSitemap.length, 54, `Expected 54 sitemap items (10 static + 7 categories + 16 products + 6 guides + 3 hubs + 12 corridors), got ${prodSitemap.length}`);
 
-    // Verify key programmatic SEO corridors are present
+    // Verify key programmatic SEO corridors & guides are present
     const sitemapUrls = prodSitemap.map((s) => s.url);
     assert.ok(sitemapUrls.includes('https://freshrootsexport.com/export/ball-copra-india'), 'Missing /export/ball-copra-india');
     assert.ok(sitemapUrls.includes('https://freshrootsexport.com/wholesale/mandi-rates'), 'Missing /wholesale/mandi-rates');
     assert.ok(sitemapUrls.includes('https://freshrootsexport.com/rfq'), 'Missing /rfq');
     assert.ok(sitemapUrls.includes('https://freshrootsexport.com/export/corridors/united-arab-emirates-uae'), 'Missing UAE export corridor');
+    assert.ok(
+      sitemapUrls.includes('https://freshrootsexport.com/guides/mandya-mature-coconuts-farm-gate-export-supplier'),
+      'Missing /guides/mandya-mature-coconuts-farm-gate-export-supplier'
+    );
 
     // Verify lastModified is a valid Date without dynamic regeneration
     for (const item of prodSitemap) {
@@ -200,21 +209,28 @@ async function runSeoTests() {
 
   // Test 8: Article JSON-LD Schema
   test('Article JSON-LD schema correctly formats headline, author, and publisher', () => {
-    const guide = EDUCATIONAL_GUIDES[0];
-    const schema = generateArticleJsonLd(
-      {
-        title: guide.title,
-        description: guide.metaDescription,
-        slug: guide.slug,
-        publishedAt: guide.publishedAt,
-        updatedAt: guide.updatedAt,
-      },
-      'https://freshrootsexport.com'
-    );
-    assert.equal(schema['@type'], 'Article');
-    assert.equal(schema.headline, guide.title);
-    assert.equal(schema.url, `https://freshrootsexport.com/guides/${guide.slug}`);
-    assert.equal(schema.author.name, 'FreshRoots Agronomy Research Desk');
+    for (const guide of EDUCATIONAL_GUIDES) {
+      const schema = generateArticleJsonLd(
+        {
+          title: guide.title,
+          description: guide.metaDescription,
+          slug: guide.slug,
+          publishedAt: guide.publishedAt,
+          updatedAt: guide.updatedAt,
+          image: guide.image,
+        },
+        'https://freshrootsexport.com'
+      );
+      assert.equal(schema['@type'], 'Article');
+      assert.equal(schema.headline, guide.title);
+      assert.equal(schema.url, `https://freshrootsexport.com/guides/${guide.slug}`);
+      assert.equal(schema.author.name, 'FreshRoots Agronomy Research Desk');
+      assert.equal(schema.publisher['@id'], 'https://freshrootsexport.com/#organization');
+      assert.ok(Array.isArray(schema.image) && schema.image.length > 0, `Missing image for Article ${guide.slug}`);
+      // Ensure clean serialization with zero parse errors
+      const serialized = JSON.stringify(schema);
+      assert.doesNotThrow(() => JSON.parse(serialized), `Invalid JSON-LD for ${guide.slug}`);
+    }
   });
 
   // Test 9: ItemList JSON-LD Schema for Categories

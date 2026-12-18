@@ -473,16 +473,23 @@ export function generateArticleJsonLd(
     publishedAt: string;
     updatedAt: string;
     authorName?: string;
+    image?: string;
   },
   siteUrl: string
 ) {
   const articleUrl = `${siteUrl}/guides/${article.slug}`;
+  const imageUrl = article.image
+    ? article.image.startsWith('http')
+      ? article.image
+      : `${siteUrl}${article.image}`
+    : `${siteUrl}/products/mature-coconuts-4k.jpg`;
   return {
     '@context': 'https://schema.org',
     '@type': 'Article',
     '@id': `${articleUrl}#article`,
     headline: article.title,
     description: article.description,
+    image: [imageUrl],
     url: articleUrl,
     datePublished: article.publishedAt,
     dateModified: article.updatedAt,

@@ -1064,6 +1064,25 @@ export default function ProductDetailClient({
           )}
         </div>
 
+        {(product.category === 'mature_coconut' || product.category === 'copra' || product.category === 'oil_and_extracts') && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 block">
+                B2B Import &amp; Bulk Sourcing Handbook
+              </span>
+              <p className="text-xs sm:text-sm font-semibold text-stone-900">
+                Compare Mandya farm-gate specs, 20ft/40HC container capacities, moisture tolerances &amp; FOB/CIF rates.
+              </p>
+            </div>
+            <Link
+              href="/guides/mandya-mature-coconuts-farm-gate-export-supplier"
+              className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#3b6d11] hover:bg-[#2d5a0b] text-white font-bold text-xs transition shrink-0"
+            >
+              Read Mandya Export Supplier Guide &rarr;
+            </Link>
+          </div>
+        )}
+
         {/* Similar Produce Recommendations */}
         {allProducts && allProducts.length > 1 && (
           <div className="space-y-4 pt-8 border-t border-stone-200">
