@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { upsertCustomerRecord } from '@/lib/customer-sync';
+import { formatCustomerSheetRow, formatUserSheetRow, pushMasterSheetRow } from '@/lib/google-sheets-sync';
 
 export async function GET(request: NextRequest) {
   try {
@@ -246,6 +248,39 @@ export async function POST(request: NextRequest) {
         savedUser = result[0];
       }
     }
+
+    // Sync phone-verified / enriched user profile to centralized CRM customers & Google Master Sheet
+    const syncedCustomer = await upsertCustomerRecord({
+      userId: savedUser.id,
+      name: savedUser.full_name,
+      phone: savedUser.phone,
+      email: savedUser.email,
+      address: savedUser.address,
+      city: savedUser.city,
+      state: savedUser.state,
+      pincode: savedUser.pincode,
+      acquisitionSource: 'website',
+    }).catch((syncErr) => {
+      console.warn('CRM customer sync skipped in /api/customer/profile:', syncErr?.message || syncErr);
+      return null;
+    });
+
+    await Promise.allSettled([
+      pushMasterSheetRow(
+        'Users',
+        savedUser.phone ? 'Phone' : 'Email',
+        savedUser.phone || savedUser.email || savedUser.id,
+        formatUserSheetRow(savedUser)
+      ),
+      syncedCustomer
+        ? pushMasterSheetRow(
+            'Customers',
+            'Customer Code',
+            syncedCustomer.customer.customer_code,
+            formatCustomerSheetRow(syncedCustomer.customer)
+          )
+        : Promise.resolve(),
+    ]);
 
     // Log customer profile activity in audit_logs
     await query(

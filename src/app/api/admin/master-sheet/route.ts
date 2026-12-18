@@ -2,19 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { isAdminSessionValid } from '@/lib/admin-auth';
 import { loadIntegrationSettings } from '@/lib/integration-settings';
-import { createHmac } from 'node:crypto';
+import { getGoogleSheetsWebhookUrl, getMasterSheetExportKey } from '@/lib/google-sheets-sync';
 
 export const dynamic = 'force-dynamic';
-
-function getExportKey(): string {
-  const secret = process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_PASSWORD || 'freshroots-master-export-key';
-  return createHmac('sha256', secret).update('google-master-sheet-sync').digest('hex').substring(0, 16);
-}
 
 function verifyAccess(request: NextRequest): boolean {
   if (isAdminSessionValid(request)) return true;
   const key = request.nextUrl.searchParams.get('key') || request.nextUrl.searchParams.get('token');
-  if (key && key === getExportKey()) return true;
+  if (key && key === getMasterSheetExportKey()) return true;
   return false;
 }
 
@@ -33,7 +28,7 @@ export async function GET(request: NextRequest) {
 
   const dataset = request.nextUrl.searchParams.get('dataset') || 'overview';
   const format = request.nextUrl.searchParams.get('format') || (dataset === 'overview' ? 'json' : 'csv');
-  const exportKey = getExportKey();
+  const exportKey = getMasterSheetExportKey();
 
   const settings = await loadIntegrationSettings();
   const masterSheetUrl = settings.get('GOOGLE_MASTER_SHEET_URL') || 
@@ -244,7 +239,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ dataset: 'rfqs', count: rows.length, data: rows });
   }
 
-  // 4. CRM CUSTOMERS DATASET
+  // 4. CRM CUSTOMERS DATASET (enriched with linked user profile fields)
   if (dataset === 'customers') {
     const rows = await query<{
       customer_code: string;
@@ -259,10 +254,22 @@ export async function GET(request: NextRequest) {
       created_at: string;
     }>(`
       SELECT
-        customer_code, name, company_name, phone, email,
-        city, state, pincode, customer_type, created_at
-      FROM customers
-      ORDER BY created_at DESC
+        c.customer_code,
+        COALESCE(NULLIF(c.name, 'Customer'), u.full_name, c.name) AS name,
+        c.company_name,
+        c.phone,
+        COALESCE(c.email, u.email) AS email,
+        COALESCE(c.city, u.city) AS city,
+        COALESCE(c.state, u.state) AS state,
+        COALESCE(c.pincode, u.pincode) AS pincode,
+        c.customer_type,
+        c.created_at
+      FROM customers c
+      LEFT JOIN users u
+        ON u.id = c.user_id
+        OR (u.phone IS NOT NULL AND u.phone = c.phone)
+      WHERE c.merged_into IS NULL
+      ORDER BY c.created_at DESC
       LIMIT 1000
     `);
 
@@ -298,6 +305,69 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({ dataset: 'customers', count: rows.length, data: rows });
+  }
+
+  // 4b. SIGNED-IN USERS & PROFILE LEADS DATASET (includes Google OAuth & OTP users)
+  if (dataset === 'users') {
+    const rows = await query<{
+      id: string;
+      full_name: string;
+      phone: string | null;
+      email: string | null;
+      address: string | null;
+      city: string | null;
+      state: string | null;
+      pincode: string | null;
+      auth_provider: string | null;
+      email_verified: boolean | null;
+      role: string | null;
+      created_at: string;
+      updated_at: string;
+    }>(`
+      SELECT
+        id, full_name, phone, email, address, city, state, pincode,
+        auth_provider, email_verified, role, created_at, updated_at
+      FROM users
+      ORDER BY updated_at DESC, created_at DESC
+      LIMIT 1000
+    `);
+
+    if (format === 'csv') {
+      const headers = [
+        'User ID', 'Full Name', 'Phone', 'Email', 'Address',
+        'City', 'State', 'PIN Code', 'Auth Provider', 'Email Verified',
+        'Role', 'Signed Up At', 'Last Active At'
+      ];
+
+      const csvLines = [headers.map(h => `"${h}"`).join(',')];
+      for (const u of rows) {
+        csvLines.push(toCsvRow([
+          u.id,
+          u.full_name,
+          u.phone || '',
+          u.email || '',
+          u.address || '',
+          u.city || '',
+          u.state || '',
+          u.pincode || '',
+          u.auth_provider || 'phone',
+          u.email_verified ? 'Yes' : 'No',
+          u.role || 'retail_customer',
+          u.created_at ? new Date(u.created_at).toISOString() : '',
+          u.updated_at ? new Date(u.updated_at).toISOString() : ''
+        ]));
+      }
+
+      return new NextResponse(csvLines.join('\r\n'), {
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="freshroots-signed-in-users.csv"',
+          'Cache-Control': 'no-cache'
+        }
+      });
+    }
+
+    return NextResponse.json({ dataset: 'users', count: rows.length, data: rows });
   }
 
   // 5. MANDI BENCHMARK RATES DATASET
@@ -348,20 +418,23 @@ export async function GET(request: NextRequest) {
   }
 
   // DEFAULT: OVERVIEW & GOOGLE SHEETS IMPORT FORMULAS
-  const [productCount, orderCount, rfqCount, customerCount, mandiCount] = await Promise.all([
+  const [productCount, orderCount, rfqCount, customerCount, userCount, mandiCount, webhookUrl] = await Promise.all([
     query<{ c: string }>('SELECT COUNT(*)::text as c FROM products'),
     query<{ c: string }>('SELECT COUNT(*)::text as c FROM orders'),
     query<{ c: string }>('SELECT COUNT(*)::text as c FROM wholesale_quotations'),
-    query<{ c: string }>('SELECT COUNT(*)::text as c FROM customers'),
+    query<{ c: string }>('SELECT COUNT(*)::text as c FROM customers WHERE merged_into IS NULL'),
+    query<{ c: string }>('SELECT COUNT(*)::text as c FROM users'),
     query<{ c: string }>('SELECT COUNT(*)::text as c FROM mandi_prices'),
+    getGoogleSheetsWebhookUrl(),
   ]);
 
   return NextResponse.json({
     success: true,
     masterSheetUrl,
+    webhookConfigured: Boolean(webhookUrl),
     exportKey,
     synchronization: {
-      instructions: 'You can paste the IMPORTDATA formulas into cell A1 of each tab in your Google Sheet to maintain real-time automated synchronization with FreshRoots Export database.',
+      instructions: 'Paste the IMPORTDATA formulas into cell A1 of each tab for periodic pull sync, and/or configure GOOGLE_SHEETS_WEBHOOK_URL for instant real-time row pushes.',
       datasets: [
         {
           name: 'Catalog Products & Inventory',
@@ -390,6 +463,13 @@ export async function GET(request: NextRequest) {
           recordCount: parseInt(customerCount[0]?.c || '0', 10),
           csvUrl: `${baseUrl}/api/admin/master-sheet?dataset=customers&format=csv&key=${exportKey}`,
           googleSheetFormula: `=IMPORTDATA("${baseUrl}/api/admin/master-sheet?dataset=customers&format=csv&key=${exportKey}")`,
+        },
+        {
+          name: 'Signed-In Users & Profile Leads',
+          tabName: 'Users',
+          recordCount: parseInt(userCount[0]?.c || '0', 10),
+          csvUrl: `${baseUrl}/api/admin/master-sheet?dataset=users&format=csv&key=${exportKey}`,
+          googleSheetFormula: `=IMPORTDATA("${baseUrl}/api/admin/master-sheet?dataset=users&format=csv&key=${exportKey}")`,
         },
         {
           name: 'Mandi APMC Benchmark Rates',

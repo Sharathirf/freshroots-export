@@ -8,6 +8,8 @@ import { CATALOG_PRODUCTS } from '@/lib/catalog';
 import { OrderItem } from '@/types';
 import { deliverTransactionalEmail, emailIsConfigured } from '@/lib/email';
 import { loadIntegrationSettings } from '@/lib/integration-settings';
+import { upsertCustomerRecord, type SyncedCustomerRecord } from '@/lib/customer-sync';
+import { formatCustomerSheetRow, pushMasterSheetRow } from '@/lib/google-sheets-sync';
 
 export async function POST(request: NextRequest) {
   try {
@@ -255,6 +257,7 @@ export async function POST(request: NextRequest) {
     const paymentExpiresAt = new Date(Date.now() + expiresInHours * 3600 * 1000).toISOString();
     const client = await pool.connect();
     let order: any;
+    let syncedCustomerRecord: SyncedCustomerRecord | null = null;
     try {
       await client.query('BEGIN');
 
@@ -294,28 +297,21 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // Resolve or create centralized customer record for CRM
-      const cleanCustomerPhone = customer_phone.replace(/\D/g, '').slice(-10);
-      let linkedCustomerId: string | null = null;
-      if (cleanCustomerPhone.length === 10) {
-        const existingCust = await client.query<{ id: string }>(
-          `SELECT id FROM customers WHERE phone = $1 LIMIT 1`,
-          [cleanCustomerPhone]
-        );
-        if (existingCust.rows.length > 0) {
-          linkedCustomerId = existingCust.rows[0].id;
-        } else {
-          const custCode = `CUST-${Math.floor(100000 + Math.random() * 900000)}`;
-          const createdCust = await client.query<{ id: string }>(
-            `INSERT INTO customers (
-              customer_code, customer_type, name, phone, email, shipping_address, pincode, acquisition_source
-            ) VALUES ($1, 'retail', $2, $3, $4, $5, $6, 'website')
-            RETURNING id`,
-            [custCode, customer_name, cleanCustomerPhone, customer_email || null, shipping_address, destination_pincode]
-          );
-          linkedCustomerId = createdCust.rows[0].id;
-        }
-      }
+      // Resolve or update centralized customer record for CRM
+      const syncedCust = await upsertCustomerRecord(
+        {
+          name: customer_name,
+          phone: customer_phone,
+          email: customer_email || null,
+          address: shipping_address,
+          pincode: destination_pincode,
+          customerType: 'retail',
+          acquisitionSource: 'website',
+        },
+        client
+      );
+      const linkedCustomerId = syncedCust?.customerId || null;
+      syncedCustomerRecord = syncedCust?.customer || null;
 
       const insertedOrder = await client.query(
         `INSERT INTO orders (
@@ -376,22 +372,51 @@ export async function POST(request: NextRequest) {
       client.release();
     }
 
-    // Synchronize customer profile into users table
+    // Synchronize customer profile into users table and push to Google Master Sheet
     if (customer_phone) {
       try {
         await query(
-          `INSERT INTO users (full_name, phone, email, role)
-           VALUES ($1, $2, $3, 'retail_customer')
+          `INSERT INTO users (full_name, phone, email, address, pincode, role)
+           VALUES ($1, $2, $3, $4, $5, 'retail_customer')
            ON CONFLICT (phone) DO UPDATE 
            SET full_name = EXCLUDED.full_name,
                email = COALESCE(EXCLUDED.email, users.email),
+               address = COALESCE(EXCLUDED.address, users.address),
+               pincode = COALESCE(EXCLUDED.pincode, users.pincode),
                updated_at = NOW()`,
-          [customer_name || 'Customer', customer_phone, customer_email || null]
+          [customer_name || 'Customer', customer_phone, customer_email || null, shipping_address || null, destination_pincode || null]
         );
       } catch (userSyncErr) {
         console.warn('Customer profile sync warning:', userSyncErr);
       }
     }
+
+    await Promise.allSettled([
+      pushMasterSheetRow('Orders', 'Order Number', orderNumber, {
+        'Order Number': orderNumber,
+        'Date': new Date().toISOString().split('T')[0],
+        'Customer Name': customer_name,
+        'Phone': customer_phone,
+        'Email': customer_email || '',
+        'PIN Code': destination_pincode,
+        'Delivery Address': shipping_address,
+        'Total Amount (₹)': grandTotal,
+        'Payment Method': paymentMethod,
+        'Payment Status': 'PENDING',
+        'Order Status': orderStatus,
+        'Carrier': 'Pending Dispatch',
+        'Tracking AWB': trackingRef,
+        'Timestamp': order?.created_at ? new Date(order.created_at).toISOString() : new Date().toISOString(),
+      }),
+      syncedCustomerRecord
+        ? pushMasterSheetRow(
+            'Customers',
+            'Customer Code',
+            syncedCustomerRecord.customer_code,
+            formatCustomerSheetRow(syncedCustomerRecord)
+          )
+        : Promise.resolve(),
+    ]);
 
     await loadIntegrationSettings();
     if (emailIsConfigured()) {

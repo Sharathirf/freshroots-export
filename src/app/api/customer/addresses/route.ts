@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { upsertCustomerRecord } from '@/lib/customer-sync';
+import { formatCustomerSheetRow, pushMasterSheetRow } from '@/lib/google-sheets-sync';
 
 export async function GET(request: NextRequest) {
   try {
@@ -156,6 +158,25 @@ export async function POST(request: NextRequest) {
          WHERE phone = $5 OR phone = $6`,
         [street, cleanCity, cleanState, cleanPincode, cleanCustPhone, `+91${cleanCustPhone}`]
       );
+
+      const syncedCust = await upsertCustomerRecord({
+        name: cleanRecipient,
+        phone: cleanCustPhone,
+        address: street,
+        city: cleanCity,
+        state: cleanState,
+        pincode: cleanPincode,
+        acquisitionSource: 'website',
+      }).catch(() => null);
+
+      if (syncedCust) {
+        await pushMasterSheetRow(
+          'Customers',
+          'Customer Code',
+          syncedCust.customer.customer_code,
+          formatCustomerSheetRow(syncedCust.customer)
+        );
+      }
     }
 
     return NextResponse.json({

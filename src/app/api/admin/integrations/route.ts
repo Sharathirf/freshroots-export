@@ -160,13 +160,16 @@ export async function GET(request: NextRequest) {
     {
       id: 'google-sheets',
       name: 'Google Sheets Master Database',
-      description: 'Central operations spreadsheet for Products, Retail Orders, B2B RFQs, CRM Customers, and Mandi Rates.',
+      description: 'Central operations spreadsheet for Products, Retail Orders, B2B RFQs, CRM Customers, Signed-In Users, and Mandi Rates.',
       portalUrl: getVal('GOOGLE_MASTER_SHEET_URL') || 'https://docs.google.com/spreadsheets/d/1vNnrqgjQXaYyLAdx6C35wUZAV5oDfFnf4CJiIAe2FaU/edit?gid=0#gid=0',
       required: ['GOOGLE_MASTER_SHEET_URL'],
       configured: Boolean(getVal('GOOGLE_MASTER_SHEET_URL')),
-      connectionCheck: 'Connected to master spreadsheet. Live CSV export feeds available for Products, Orders, RFQs, CRM Customers, and Mandi rates.',
+      connectionCheck: getVal('GOOGLE_SHEETS_WEBHOOK_URL')
+        ? 'Master spreadsheet URL and live Apps Script push webhook are configured for real-time sync.'
+        : 'Master spreadsheet URL configured (CSV IMPORTDATA pull feeds active). Add GOOGLE_SHEETS_WEBHOOK_URL for instant real-time row pushes.',
       keys: {
         GOOGLE_MASTER_SHEET_URL: getVal('GOOGLE_MASTER_SHEET_URL') || 'https://docs.google.com/spreadsheets/d/1vNnrqgjQXaYyLAdx6C35wUZAV5oDfFnf4CJiIAe2FaU/edit?gid=0#gid=0',
+        GOOGLE_SHEETS_WEBHOOK_URL: getMaskedValue('GOOGLE_SHEETS_WEBHOOK_URL', getVal('GOOGLE_SHEETS_WEBHOOK_URL')),
       },
     },
   ].map((item) => ({ ...item, status: item.configured ? 'configured' : 'needs_setup' }));
@@ -237,6 +240,7 @@ export async function POST(request: NextRequest) {
   // ACTION 2: RUN TEST FOR GIVEN SERVICE
   // ---------------------------------------------------------------------------
   if (action === 'test') {
+    await loadIntegrationSettings();
     switch (serviceId) {
       case 'cloudflare-analytics': {
         const token = keys.NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN || process.env.NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN;
@@ -396,6 +400,52 @@ export async function POST(request: NextRequest) {
         }
 
         return NextResponse.json({ success: false, error: 'Firebase credentials missing. Please enter your Firebase Web configuration or Service Account JSON.' }, { status: 400 });
+      }
+
+      case 'google-sheets': {
+        const sheetUrl = (keys.GOOGLE_MASTER_SHEET_URL || process.env.GOOGLE_MASTER_SHEET_URL || '').trim();
+        const rawWebhook = keys.GOOGLE_SHEETS_WEBHOOK_URL?.includes('••••')
+          ? ''
+          : (keys.GOOGLE_SHEETS_WEBHOOK_URL || '').trim();
+        const webhookUrl = rawWebhook || (process.env.GOOGLE_SHEETS_WEBHOOK_URL || '').trim();
+
+        if (!sheetUrl || !sheetUrl.includes('docs.google.com/spreadsheets')) {
+          return NextResponse.json(
+            { success: false, error: 'Enter a valid Google Sheets URL (https://docs.google.com/spreadsheets/d/...).' },
+            { status: 400 }
+          );
+        }
+
+        if (webhookUrl) {
+          try {
+            const pingRes = await fetch(webhookUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'ping', timestamp: new Date().toISOString() }),
+              signal: AbortSignal.timeout(5000),
+            });
+            if (!pingRes.ok) {
+              return NextResponse.json(
+                { success: false, error: `Google Apps Script webhook returned HTTP ${pingRes.status}. Verify Web App deployment permissions ("Anyone").` },
+                { status: 400 }
+              );
+            }
+            return NextResponse.json({
+              success: true,
+              message: 'Master Sheet URL is valid and the Apps Script real-time push webhook responded!',
+            });
+          } catch (err: any) {
+            return NextResponse.json(
+              { success: false, error: `Unable to reach Google Apps Script webhook: ${err.message}` },
+              { status: 502 }
+            );
+          }
+        }
+
+        return NextResponse.json({
+          success: true,
+          message: 'Master Sheet URL is valid. CSV IMPORTDATA feeds are active at /api/admin/master-sheet (add an Apps Script webhook URL for instant real-time pushes).',
+        });
       }
 
       default:

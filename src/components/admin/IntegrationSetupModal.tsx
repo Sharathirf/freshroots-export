@@ -304,7 +304,7 @@ const SERVICE_CATALOG: Record<string, ServiceMeta> = {
   'google-sheets': {
     id: 'google-sheets',
     name: 'Google Sheets Master Database',
-    tagline: 'Direct cloud synchronization with the master operations spreadsheet for Products, Orders, RFQs, CRM Customers, and Mandi rates.',
+    tagline: 'Direct cloud synchronization with the master operations spreadsheet for Products, Orders, RFQs, CRM Customers, Signed-In Users, and Mandi rates.',
     portalUrl: 'https://docs.google.com/spreadsheets/d/1vNnrqgjQXaYyLAdx6C35wUZAV5oDfFnf4CJiIAe2FaU/edit?gid=0#gid=0',
     portalName: 'Google Sheets Master Document',
     icon: FileSpreadsheet,
@@ -314,12 +314,12 @@ const SERVICE_CATALOG: Record<string, ServiceMeta> = {
         detail: 'Connected to spreadsheet ID 1vNnrqgjQXaYyLAdx6C35wUZAV5oDfFnf4CJiIAe2FaU.',
       },
       {
-        title: 'Automated Real-Time Formulas',
-        detail: 'In each sheet tab (Products, Orders, RFQs, Customers, Mandi Rates), enter =IMPORTDATA("...") in cell A1 to pull live data continuously.',
+        title: 'Automated Pull Formulas (IMPORTDATA)',
+        detail: 'In each tab (Products, Orders, B2B RFQs, Customers, Users, Mandi Rates), enter the =IMPORTDATA("...") formula from /api/admin/master-sheet into cell A1.',
       },
       {
-        title: 'One-Click CSV Export Feeds',
-        detail: 'Download full CSV backups anytime directly from /api/admin/master-sheet.',
+        title: 'Instant Real-Time Push (Apps Script Webhook)',
+        detail: 'Deploy docs/GOOGLE_MASTER_SHEET_APPS_SCRIPT.gs inside Extensions -> Apps Script as a Web App ("Anyone") and paste its URL below so sign-ins, enquiries, RFQs, and orders appear immediately.',
       },
     ],
     fields: [
@@ -329,6 +329,13 @@ const SERVICE_CATALOG: Record<string, ServiceMeta> = {
         placeholder: 'https://docs.google.com/spreadsheets/d/...',
         type: 'text',
         help: 'Full edit or view URL for the central FreshRoots Export operations spreadsheet.',
+      },
+      {
+        key: 'GOOGLE_SHEETS_WEBHOOK_URL',
+        label: 'Apps Script Real-Time Push Webhook URL (Optional)',
+        placeholder: 'https://script.google.com/macros/s/.../exec',
+        type: 'password',
+        help: 'Deployed Google Apps Script Web App URL for instant row-level pushes on user sign-in, profile save, RFQ, and order.',
       },
     ],
   },

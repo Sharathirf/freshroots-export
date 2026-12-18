@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { getCustomersWithMetrics } from '@/lib/crm-service';
 import { query } from '@/lib/db';
 import { normalizePhoneNumber } from '@/lib/crm-constants';
+import { formatCustomerSheetRow, pushMasterSheetRow } from '@/lib/google-sheets-sync';
 
 export async function GET(request: NextRequest) {
   const auth = requireAdmin(request);
@@ -124,6 +125,15 @@ export async function POST(request: NextRequest) {
         internal_notes || null,
       ]
     );
+
+    if (inserted[0]) {
+      await pushMasterSheetRow(
+        'Customers',
+        'Customer Code',
+        inserted[0].customer_code,
+        formatCustomerSheetRow(inserted[0])
+      );
+    }
 
     return NextResponse.json({ success: true, customer: inserted[0] });
   } catch (error: any) {

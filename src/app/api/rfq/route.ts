@@ -6,6 +6,8 @@ import { getAllCatalogProducts } from '@/lib/catalog';
 import { deliverTransactionalEmail, emailIsConfigured } from '@/lib/email';
 import { loadIntegrationSettings } from '@/lib/integration-settings';
 import { requireAdmin } from '@/lib/admin-auth';
+import { upsertCustomerRecord } from '@/lib/customer-sync';
+import { formatCustomerSheetRow, pushMasterSheetRow } from '@/lib/google-sheets-sync';
 
 export async function POST(request: NextRequest) {
   try {
@@ -177,6 +179,50 @@ export async function POST(request: NextRequest) {
        VALUES ('WHOLESALE_RFQ_SUBMITTED', 'wholesale_quotations', $1, $2)`,
       [inserted[0].id, JSON.stringify({ quote_number: quoteNumber, name, phone, email, qty, unit: unitOfMeasure })]
     );
+
+    // Sync B2B buyer into CRM customers & Google Master Sheet
+    const syncedCustomer = await upsertCustomerRecord({
+      name,
+      phone,
+      email,
+      companyName: company_name?.trim() || null,
+      address: delivery_address?.trim() || null,
+      city: destination_city?.trim() || null,
+      pincode: destination_pincode?.trim() || null,
+      customerType: 'wholesale',
+      acquisitionSource: 'website',
+    }).catch((syncErr) => {
+      console.warn('CRM customer sync skipped in /api/rfq:', syncErr?.message || syncErr);
+      return null;
+    });
+
+    await Promise.allSettled([
+      pushMasterSheetRow('B2B RFQs', 'Quote Number', quoteNumber, {
+        'Quote Number': quoteNumber,
+        'Date': new Date().toISOString().split('T')[0],
+        'Contact Person': name,
+        'Company Name': company_name?.trim() || 'Individual / Commercial Buyer',
+        'Phone': phone || '',
+        'Email': email || '',
+        'Commodity': finalTitle,
+        'Requested Quantity': qty,
+        'Unit': unitOfMeasure,
+        'Destination City': destination_city?.trim() || '',
+        'PIN Code': destination_pincode?.trim() || '',
+        'Quote Value (₹)': benchmarkUnitPrice * qty || '',
+        'Status': 'submitted',
+        'Notes': mergedNotes || '',
+        'Created At': inserted[0].created_at ? new Date(inserted[0].created_at).toISOString() : new Date().toISOString(),
+      }),
+      syncedCustomer
+        ? pushMasterSheetRow(
+            'Customers',
+            'Customer Code',
+            syncedCustomer.customer.customer_code,
+            formatCustomerSheetRow(syncedCustomer.customer)
+          )
+        : Promise.resolve(),
+    ]);
 
     await loadIntegrationSettings();
     if (emailIsConfigured()) {

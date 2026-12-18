@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { randomInt } from 'node:crypto';
+import { upsertCustomerRecord } from '@/lib/customer-sync';
+import { formatCustomerSheetRow, formatUserSheetRow, pushMasterSheetRow } from '@/lib/google-sheets-sync';
 
 // In-memory OTP storage with 10-minute expiry (fallback if DB table not present)
 const otpStore = new Map<string, { code: string; expiresAt: number; fullName?: string }>();
@@ -70,14 +72,48 @@ export async function POST(request: NextRequest) {
 
         const usersList = Array.isArray(existingUsers) ? existingUsers : (existingUsers?.rows || []);
 
+        let userRow = usersList[0];
+
         if (usersList.length === 0) {
           // Create user record
-          await query(
+          const insertedUsers: any = await query(
             `INSERT INTO users (phone, full_name, email, auth_provider)
              VALUES ($1, $2, $3, 'phone')
-             ON CONFLICT (phone) DO NOTHING`,
+             ON CONFLICT (phone) DO UPDATE
+             SET full_name = COALESCE(NULLIF(EXCLUDED.full_name, 'Customer'), users.full_name),
+                 email = COALESCE(EXCLUDED.email, users.email),
+                 updated_at = NOW()
+             RETURNING id, full_name, phone, email, address, city, state, pincode, auth_provider, email_verified, role, created_at, updated_at`,
             [cleanPhone, fullName || stored?.fullName || 'Customer', email || null]
           );
+          const insertedList = Array.isArray(insertedUsers) ? insertedUsers : (insertedUsers?.rows || []);
+          userRow = insertedList[0];
+        }
+
+        if (userRow) {
+          const syncedCust = await upsertCustomerRecord({
+            userId: userRow.id,
+            name: userRow.full_name,
+            phone: userRow.phone,
+            email: userRow.email,
+            address: userRow.address,
+            city: userRow.city,
+            state: userRow.state,
+            pincode: userRow.pincode,
+            acquisitionSource: 'website',
+          });
+
+          await Promise.allSettled([
+            pushMasterSheetRow('Users', 'Phone', userRow.phone || userRow.id, formatUserSheetRow(userRow)),
+            syncedCust
+              ? pushMasterSheetRow(
+                  'Customers',
+                  'Customer Code',
+                  syncedCust.customer.customer_code,
+                  formatCustomerSheetRow(syncedCust.customer)
+                )
+              : Promise.resolve(),
+          ]);
         }
 
         // Check order history for first-order discount eligibility
