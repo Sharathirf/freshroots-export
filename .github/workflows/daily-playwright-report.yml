@@ -1,0 +1,89 @@
+name: Daily FreshRoots QA report
+on:
+  schedule:
+    # 02:30 UTC = 08:00 IST, all year (India has no daylight saving).
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environments to test
+        type: choice
+        options: [both, staging, production]
+        default: both
+      suite:
+        description: Staging suite
+        type: choice
+        options: [smoke, regression, e2e, all]
+        default: all
+permissions:
+  contents: read
+jobs:
+  test-and-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      STAGING_URL: ${{ vars.QA_STAGING_URL }}
+      PRODUCTION_URL: https://freshrootsexport.com
+      REPORT_ENVIRONMENTS: ${{ inputs.environment == 'staging' && 'staging' || inputs.environment == 'production' && 'production' || 'staging,production' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Staging tests
+        id: staging
+        if: ${{ github.event_name == 'schedule' || inputs.environment != 'production' }}
+        continue-on-error: true
+        env:
+          QA_ENV: staging
+          SUITE: ${{ inputs.suite || 'all' }}
+        run: |
+          if [ -z "$STAGING_URL" ]; then echo 'Staging unavailable: configure QA_STAGING_URL.'; exit 1; fi
+          case "$SUITE" in
+            smoke) npx playwright test -c playwright.daily.config.ts --grep @smoke ;;
+            regression) npx playwright test -c playwright.daily.config.ts --grep @regression ;;
+            e2e) echo 'E2E blocked: isolated identities, payment sandbox and test-data cleanup not configured.'; exit 1 ;;
+            all) npx playwright test -c playwright.daily.config.ts ;;
+          esac
+      - name: Production read-only smoke
+        id: production
+        if: ${{ always() && (github.event_name == 'schedule' || inputs.environment != 'staging') }}
+        continue-on-error: true
+        env:
+          QA_ENV: production
+        run: npx playwright test -c playwright.daily.config.ts --grep @prod-smoke
+      - name: Generate Allure reports
+        if: always()
+        run: |
+          for env in staging production; do
+            if [ -d "qa-results/$env/allure-results" ]; then npx allure generate "qa-results/$env/allure-results" -o "qa-results/$env/allure-report" --clean || true; fi
+          done
+      - name: Upload private reports and failure artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: freshroots-qa-${{ github.run_id }}
+          path: qa-results/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Generate email summary
+        if: always()
+        run: npm run report:daily
+      - name: Send email summary
+        id: email
+        if: always()
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          REPORT_FROM: ${{ secrets.REPORT_FROM }}
+          REPORT_TO: ${{ secrets.REPORT_TO }}
+        run: npx tsx scripts/qa/send-daily-email.ts
+      - name: Fail job when checks failed
+        if: ${{ always() && (steps.staging.outcome == 'failure' || steps.production.outcome == 'failure' || steps.email.outcome == 'failure') }}
+        run: exit 1
