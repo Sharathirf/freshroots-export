@@ -43,23 +43,27 @@ test('buyer and supplier enquiries retain their purpose and do not invent a post
   await expect.poll(() => events.filter(e => e === 'supplier_offer_submitted').length).toBe(1);
 });
 
-test('WhatsApp buttons identify buying and selling and record clicks', async ({ page, context }) => {
+test('WhatsApp buttons navigate in the same tab with the correct intent', async ({ page }) => {
   const events: Record<string, unknown>[] = [];
   await page.route('**/api/analytics/events', async route => {
     events.push(route.request().postDataJSON());
     await route.fulfill({ json: { success: true } });
   });
-  await page.goto('/wholesale/mature-coconuts');
-  for (const [name, intent] of [['Buy via WhatsApp', 'buy'], ['Sell via WhatsApp', 'sell']] as const) {
+  await page.route('https://wa.me/**', async route => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>WhatsApp test</title>' }));
+  for (const [name, intent, expected] of [
+    ['Buy via WhatsApp', 'buy', 'wholesale quote'],
+    ['Sell via WhatsApp', 'sell', 'to sell'],
+  ] as const) {
+    await page.goto('/wholesale/mature-coconuts');
     const link = page.getByRole('link', { name });
-    await expect(link).toHaveAttribute('href', /wa\.me\/919008462568/);
-    await link.evaluate((element: HTMLAnchorElement) => element.addEventListener('click', event => event.preventDefault()));
-    await link.click();
+    await expect(link).not.toHaveAttribute('target', '_blank');
+    await Promise.all([page.waitForURL('https://wa.me/**'), link.click()]);
+    const destination = new URL(page.url());
+    expect(destination.pathname).toBe('/919008462568');
+    expect(destination.searchParams.get('text')).toContain(expected);
     await expect.poll(() => events.some(e => e.event === 'whatsapp_quote_clicked' && (e.properties as Record<string, unknown>).intent === intent)).toBeTruthy();
   }
-  void context;
 });
-
 
 test('general quotation list has no duplicate copra option', async ({ page }) => {
   await page.goto('/rfq');

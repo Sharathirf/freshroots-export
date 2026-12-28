@@ -32,7 +32,7 @@ export default function MatureCoconutWholesalePage() {
                 <CoconutWhatsApp />
                 <CoconutWhatsApp intent="sell" />
               </div>
-              <p className="mt-4 text-sm text-emerald-100">For growers, suppliers, traders, retailers and caterers.</p>
+              <p className="mt-4 text-sm text-emerald-100">For growers, suppliers, traders, retailers and caterers. On a computer, choose WhatsApp Web or the desktop app when prompted.</p>
             </div>
             <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-emerald-900">
               <Image src="/products/mature-coconuts-4k.jpg" alt="Mature coconuts" fill priority sizes="(max-width: 768px) 100vw, 50vw" className="object-cover" />
