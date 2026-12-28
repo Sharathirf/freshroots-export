@@ -74,7 +74,7 @@ export default function RootLayout({
   const websiteJsonLd = generateWebSiteJsonLd(siteUrl);
 
   return (
-    <html lang="en" className="scroll-smooth overflow-x-hidden max-w-full">
+    <html lang="en" className="scroll-smooth overflow-x-hidden max-w-full" suppressHydrationWarning>
       <head>
         {/* Google tag (gtag.js) - Google Ads & Google Analytics 4 */}
         <Script
@@ -99,7 +99,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
       </head>
-      <body className="font-sans antialiased bg-stone-50 text-stone-900 overflow-x-hidden min-h-screen w-full max-w-full">
+      <body className="font-sans antialiased bg-stone-50 text-stone-900 overflow-x-hidden min-h-screen w-full max-w-full" suppressHydrationWarning>
         <Script src="/pwa-install-bridge.js" strategy="beforeInteractive" />
         {process.env.NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN && (
           <Script

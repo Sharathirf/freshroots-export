@@ -33,13 +33,29 @@ export async function POST(request: NextRequest) {
     }
 
     const amountPaise = Math.round(Number(order.total_amount_inr) * 100);
-    if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
-      return NextResponse.json({ success: false, error: 'Order total is not payable.' }, { status: 400 });
+    if (!Number.isSafeInteger(amountPaise) || amountPaise < 100) {
+      return NextResponse.json(
+        { success: false, error: 'Order total must be at least ₹1.00 (100 paise) for Razorpay checkout.' },
+        { status: 400 }
+      );
+    }
+
+    let razorpayClient;
+    let keyId: string;
+    try {
+      keyId = getRazorpayKeyId();
+      razorpayClient = getRazorpayInstance();
+    } catch (authError: any) {
+      console.error('Razorpay credential configuration error:', authError);
+      return NextResponse.json(
+        { success: false, error: authError?.message || 'Razorpay credentials are not configured.' },
+        { status: 401 }
+      );
     }
 
     let razorpayOrder;
     try {
-      razorpayOrder = await getRazorpayInstance().orders.create({
+      razorpayOrder = await razorpayClient.orders.create({
         amount: amountPaise,
         currency: 'INR',
         receipt: order.order_number.slice(-40),
@@ -50,18 +66,28 @@ export async function POST(request: NextRequest) {
          VALUES ($1, $2, $3, 'INR', 'created')`,
         [razorpayOrder.id, order.id, amountPaise]
       );
-    } catch (providerError) {
+    } catch (providerError: any) {
       console.error('Razorpay order creation failed:', providerError);
       Sentry.captureException(providerError, { tags: { route: '/api/razorpay/create-order', area: 'provider' } });
-      return NextResponse.json({ success: false, error: 'Payment provider could not create the payment session.' }, { status: 502 });
+      if (providerError?.statusCode === 401) {
+        return NextResponse.json(
+          { success: false, error: 'Razorpay authentication failed. Verify API key ID and secret.' },
+          { status: 401 }
+        );
+      }
+      return NextResponse.json(
+        { success: false, error: 'Payment provider could not create the payment session.' },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({
       success: true,
+      order_id: razorpayOrder.id,
       orderId: razorpayOrder.id,
       amount: razorpayOrder.amount,
       currency: razorpayOrder.currency,
-      keyId: getRazorpayKeyId(),
+      keyId,
       orderNumber: order.order_number,
     });
   } catch (error) {

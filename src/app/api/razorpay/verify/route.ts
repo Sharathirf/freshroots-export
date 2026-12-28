@@ -6,9 +6,13 @@ import { confirmRazorpayPayment, PaymentConfirmationError } from '@/lib/razorpay
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const orderId = typeof body.razorpayOrderId === 'string' ? body.razorpayOrderId : '';
-    const paymentId = typeof body.razorpayPaymentId === 'string' ? body.razorpayPaymentId : '';
-    const signature = typeof body.razorpaySignature === 'string' ? body.razorpaySignature : '';
+    const rawOrderId = body.razorpayOrderId ?? body.razorpay_order_id;
+    const rawPaymentId = body.razorpayPaymentId ?? body.razorpay_payment_id;
+    const rawSignature = body.razorpaySignature ?? body.razorpay_signature;
+
+    const orderId = typeof rawOrderId === 'string' ? rawOrderId.trim() : '';
+    const paymentId = typeof rawPaymentId === 'string' ? rawPaymentId.trim() : '';
+    const signature = typeof rawSignature === 'string' ? rawSignature.trim() : '';
 
     if (!orderId || !paymentId || !signature) {
       return NextResponse.json({ success: false, verified: false, error: 'Payment signature and identifiers are required.' }, { status: 400 });
@@ -17,7 +21,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, verified: false, error: 'Invalid Razorpay payment signature.' }, { status: 400 });
     }
 
-    const providerPayment = await getRazorpayInstance().payments.fetch(paymentId);
+    let providerPayment;
+    try {
+      providerPayment = await getRazorpayInstance().payments.fetch(paymentId);
+    } catch (providerError: any) {
+      if (providerError?.statusCode === 401) {
+        return NextResponse.json({ success: false, verified: false, error: 'Razorpay authentication failed.' }, { status: 401 });
+      }
+      throw providerError;
+    }
     if (
       providerPayment.order_id !== orderId ||
       providerPayment.status !== 'captured'

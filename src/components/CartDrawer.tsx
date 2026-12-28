@@ -35,25 +35,45 @@ import { AVAILABLE_COUPONS, FarmCoupon, validateCoupon } from '@/lib/coupons';
 import GstInvoiceModal from '@/components/GstInvoiceModal';
 import { track } from '@/lib/analytics';
 
+let razorpayScriptPromise: Promise<boolean> | null = null;
+
 const loadRazorpayCheckoutScript = (): Promise<boolean> => {
-  return new Promise((resolve) => {
-    if (typeof (window as any).Razorpay !== 'undefined') {
-      resolve(true);
-      return;
-    }
+  if (typeof window !== 'undefined' && typeof (window as any).Razorpay !== 'undefined') {
+    return Promise.resolve(true);
+  }
+  if (razorpayScriptPromise) {
+    return razorpayScriptPromise;
+  }
+
+  razorpayScriptPromise = new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      if (!ok) {
+        razorpayScriptPromise = null;
+      }
+      resolve(ok);
+    };
+
+    const timeoutId = setTimeout(() => finish(typeof (window as any).Razorpay !== 'undefined'), 10000);
+
+    // Remove stale script element if window.Razorpay is not available so retries can re-load cleanly
     const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
     if (existing) {
-      existing.addEventListener('load', () => resolve(true));
-      existing.addEventListener('error', () => resolve(false));
-      return;
+      existing.remove();
     }
+
     const script = document.createElement('script');
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
     script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    script.onload = () => finish(typeof (window as any).Razorpay !== 'undefined');
+    script.onerror = () => finish(false);
     document.body.appendChild(script);
   });
+
+  return razorpayScriptPromise;
 };
 
 export default function CartDrawer() {
@@ -122,7 +142,13 @@ export default function CartDrawer() {
       if (def.phone) setCustomerPhone(def.phone);
     }
   }, [addresses, selectedAddressId, isEnteringCustomAddress]);
-  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card'>('upi');
+  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card'>('card');
+
+  useEffect(() => {
+    if (step === 'checkout' && paymentMethod === 'card') {
+      loadRazorpayCheckoutScript();
+    }
+  }, [step, paymentMethod]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
@@ -596,15 +622,28 @@ export default function CartDrawer() {
           }
         }
 
-        const options = {
-          key: rzpData.keyId,
+        let razorpaySettled = false;
+        let openGuardTimer: ReturnType<typeof setTimeout> | null = null;
+        const clearOpenGuard = () => {
+          razorpaySettled = true;
+          if (openGuardTimer) {
+            clearTimeout(openGuardTimer);
+            openGuardTimer = null;
+          }
+        };
+
+        const options: Record<string, any> = {
+          key: rzpData.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
           amount: rzpData.amount,
           currency: rzpData.currency || 'INR',
           name: 'FreshRoots Export',
           description: `Order for ${items.length} Farm Item${items.length > 1 ? 's' : ''}`,
-          image: '/products/tiptur-ball-copra.jpg',
-          order_id: rzpData.orderId,
+          ...(typeof window !== 'undefined' && window.location.protocol === 'https:'
+            ? { image: `${window.location.origin}/products/tiptur-ball-copra.jpg` }
+            : {}),
+          order_id: rzpData.orderId || rzpData.order_id,
           handler: async function (response: any) {
+            clearOpenGuard();
             let verifiedOrder: any;
             try {
               const verifyRes = await fetch('/api/razorpay/verify', {
@@ -643,6 +682,7 @@ export default function CartDrawer() {
           },
           modal: {
             ondismiss: function () {
+              clearOpenGuard();
               setIsSubmitting(false);
               setOrderError(
                 'Payment Cancelled: You closed the Razorpay payment window before completing payment. Your cart items are preserved. You can retry with Razorpay or switch to UPI / QR code.'
@@ -654,6 +694,7 @@ export default function CartDrawer() {
         const rzpInstance = new (window as any).Razorpay(options);
 
         rzpInstance.on('payment.failed', function (resp: any) {
+          clearOpenGuard();
           const reason = resp.error?.description || resp.error?.reason || 'Transaction declined or failed at bank/UPI.';
           console.warn('Razorpay payment failed:', resp.error);
           setIsSubmitting(false);
@@ -664,10 +705,31 @@ export default function CartDrawer() {
 
         track('payment_initiated', { payment_method: 'razorpay', value: finalTotal, currency: 'INR' });
         rzpInstance.open();
+
+        // Guard against browser extensions / CSP / slow network leaving the button stuck on "Processing Payment..."
+        openGuardTimer = setTimeout(() => {
+          if (razorpaySettled) return;
+          const rzpContainer = document.querySelector('.razorpay-container') as HTMLElement | null;
+          const rect = rzpContainer?.getBoundingClientRect();
+          const modalVisible =
+            Boolean(rzpContainer) &&
+            getComputedStyle(rzpContainer!).display !== 'none' &&
+            Boolean(rect && rect.width > 0 && rect.height > 0);
+          if (!modalVisible) {
+            setIsSubmitting(false);
+            setOrderError(
+              'Razorpay Checkout did not open (it may be blocked by an ad-blocker or slow network). Please allow Razorpay popups and retry, or switch to UPI / QR Code.'
+            );
+          }
+        }, 12000);
         return;
       } catch (rzpInitErr: any) {
         console.warn('Razorpay checkout init failed, falling back:', rzpInitErr);
-        setOrderError('Payment gateway could not be reached. Please check your internet or switch to UPI.');
+        setOrderError(
+          rzpInitErr instanceof Error && rzpInitErr.message
+            ? rzpInitErr.message
+            : 'Payment gateway could not be reached. Please check your internet or switch to UPI.'
+        );
         setIsSubmitting(false);
         return;
       }
@@ -696,7 +758,7 @@ export default function CartDrawer() {
               <h2 className="text-lg font-bold text-stone-900">
                 {step === 'cart' && 'Your Shopping Cart'}
                 {step === 'checkout' && 'Fast Checkout'}
-                {step === 'success' && 'Order Confirmed!'}
+                {step === 'success' && (confirmedOrder?.status === 'paid' ? 'Order Confirmed!' : 'Order Saved — Payment Pending')}
               </h2>
               {step !== 'success' && (
                 <div className="flex items-center gap-1.5 text-xs text-amber-800 mt-0.5">
@@ -1646,7 +1708,11 @@ export default function CartDrawer() {
                     disabled={isSubmitting}
                     className="w-2/3 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center justify-center gap-1.5"
                   >
-                    {isSubmitting ? 'Processing Payment...' : `Confirm & Pay ₹${finalTotal.toLocaleString('en-IN')}`}
+                    {isSubmitting
+                      ? 'Processing Payment...'
+                      : paymentMethod === 'card'
+                      ? `Confirm & Pay ₹${finalTotal.toLocaleString('en-IN')}`
+                      : `Submit UPI Order (₹${finalTotal.toLocaleString('en-IN')})`}
                   </button>
                 </div>
               </form>
@@ -1695,10 +1761,20 @@ export default function CartDrawer() {
                 <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 text-left flex items-start gap-2">
                   <Smartphone className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                   <div>
-                    {confirmedOrder.status === 'paid'
-                      ? 'Payment is confirmed. We will send delivery updates to '
-                      : 'Your order is saved, but it will not be dispatched until payment is verified. Contact the farm desk at '}
-                    <strong>{confirmedOrder.customer_phone}</strong>.
+                    {confirmedOrder.status === 'paid' ? (
+                      <>
+                        Payment is confirmed. We will send delivery updates to{' '}
+                        <strong>{confirmedOrder.customer_phone}</strong>.
+                      </>
+                    ) : (
+                      <>
+                        Your order is saved, but it will not be dispatched until payment is verified. Contact the farm desk at{' '}
+                        <a href="tel:+919008462568" className="font-bold underline hover:text-emerald-950">
+                          +91 90084 62568
+                        </a>
+                        .
+                      </>
+                    )}
                   </div>
                 </div>
 

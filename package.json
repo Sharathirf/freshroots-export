@@ -37,7 +37,8 @@
     "db:migrate-integrations": "npx tsx src/scripts/add-integrations.ts",
     "db:migrate-secure-checkout": "node src/scripts/migrate-secure-checkout.cjs",
     "db:migrate-google-auth": "node src/scripts/migrate-google-auth.cjs",
-    "setup:local-admin": "node src/scripts/setup-local-admin.cjs"
+    "setup:local-admin": "node src/scripts/setup-local-admin.cjs",
+    "sheet:sync": "npx tsx src/scripts/sync-master-sheet.ts"
   },
   "dependencies": {
     "@neon/config": "^1.9.5",
