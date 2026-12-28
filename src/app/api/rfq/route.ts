@@ -13,6 +13,8 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const {
+      inquiry_type,
+      campaign,
       customer_name,
       contact_person,
       contact_phone,
@@ -32,6 +34,10 @@ export async function POST(request: NextRequest) {
       turnstileToken
     } = body;
 
+    if (inquiry_type && !['buyer_request', 'supplier_offer'].includes(inquiry_type)) {
+      return NextResponse.json({ success: false, error: 'Invalid inquiry type' }, { status: 400 });
+    }
+    const isSupplierOffer = inquiry_type === 'supplier_offer';
     const name = (contact_person || customer_name)?.trim();
     const phone = contact_phone?.trim() || null;
     const email = contact_email?.trim() || null;
@@ -129,14 +135,21 @@ export async function POST(request: NextRequest) {
     }
 
     const finalTitle = prod ? prod.title : product_title || 'Agricultural Commodity';
-    const benchmarkUnitPrice = prod ? Number(prod.wholesale_benchmark_price_inr || 0) : 0;
+    const benchmarkUnitPrice = !isSupplierOffer && prod ? Number(prod.wholesale_benchmark_price_inr || 0) : 0;
+    const storedTitle = isSupplierOffer ? `SUPPLIER OFFER: ${typeof product_title === 'string' ? product_title.trim().slice(0, 180) : finalTitle}` : finalTitle;
 
     // Generate Inquiry Reference: RFQ-YYYYMMDD-XXXX
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const randSuffix = `${Date.now().toString().slice(-5)}${Math.floor(1000 + Math.random() * 9000)}`;
     const quoteNumber = `RFQ-${dateStr}-${randSuffix}`;
 
+    const campaignInfo = campaign && typeof campaign === 'object' ? ['utm_source', 'utm_medium', 'utm_campaign'].map((key) => {
+      const value = typeof campaign[key] === 'string' ? campaign[key].replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) : '';
+      return value ? `${key}=${value}` : '';
+    }).filter(Boolean).join(' ') : '';
     const mergedNotes = [
+      campaignInfo ? `[Campaign: ${campaignInfo}]` : '',
+      isSupplierOffer ? '[SUPPLIER OFFER — FreshRoots buying produce]' : '',
       additional_requirements || notes || '',
       preferred_delivery_date ? `Preferred Delivery Date: ${preferred_delivery_date}` : '',
       delivery_address ? `Delivery Address: ${delivery_address}` : ''
@@ -153,13 +166,13 @@ export async function POST(request: NextRequest) {
       RETURNING *`,
       [
         quoteNumber,
-        company_name?.trim() || 'Individual / Commercial Buyer',
+        company_name?.trim() || (isSupplierOffer ? 'Individual Supplier' : 'Individual / Commercial Buyer'),
         name,
         phone,
         email,
         gstin?.trim() || null,
         prod ? prod.id : null,
-        finalTitle,
+        storedTitle,
         qty,
         unitOfMeasure,
         destination_city?.trim() || null,
@@ -181,7 +194,7 @@ export async function POST(request: NextRequest) {
     );
 
     // Sync B2B buyer into CRM customers & Google Master Sheet
-    const syncedCustomer = await upsertCustomerRecord({
+    const syncedCustomer = isSupplierOffer ? null : await upsertCustomerRecord({
       name,
       phone,
       email,
@@ -201,10 +214,10 @@ export async function POST(request: NextRequest) {
         'Quote Number': quoteNumber,
         'Date': new Date().toISOString().split('T')[0],
         'Contact Person': name,
-        'Company Name': company_name?.trim() || 'Individual / Commercial Buyer',
+        'Company Name': company_name?.trim() || (isSupplierOffer ? 'Individual Supplier' : 'Individual / Commercial Buyer'),
         'Phone': phone || '',
         'Email': email || '',
-        'Commodity': finalTitle,
+        'Commodity': storedTitle,
         'Requested Quantity': qty,
         'Unit': unitOfMeasure,
         'Destination City': destination_city?.trim() || '',
@@ -231,15 +244,15 @@ export async function POST(request: NextRequest) {
       if (email) {
         emailTasks.push(deliverTransactionalEmail({
           to: email,
-          subject: `We received your bulk quotation request ${quoteNumber}`,
+          subject: isSupplierOffer ? `We received your coconut offer ${quoteNumber}` : `We received your bulk quotation request ${quoteNumber}`,
           text: [
             `Hello ${name},`,
             '',
-            `We received your request for ${qty} ${unitOfMeasure} of ${finalTitle}.`,
+            isSupplierOffer ? `We received your offer of ${qty} ${unitOfMeasure} of ${finalTitle}.` : `We received your request for ${qty} ${unitOfMeasure} of ${finalTitle}.`,
             `Reference: ${quoteNumber}`,
-            `Destination: ${deliveryCity}`,
+            `${isSupplierOffer ? 'Pickup location' : 'Destination'}: ${deliveryCity}`,
             '',
-            'Our commercial desk will review the harvest lot, volume, and route and contact you with a quotation.',
+            isSupplierOffer ? 'Our team will review your offer and contact you.' : 'Our commercial desk will review the harvest lot, volume, and route and contact you with a quotation.',
             '',
             'FreshRoots Export',
           ].join('\n'),
@@ -248,16 +261,17 @@ export async function POST(request: NextRequest) {
       if (process.env.ADMIN_NOTIFICATION_EMAIL) {
         emailTasks.push(deliverTransactionalEmail({
           to: process.env.ADMIN_NOTIFICATION_EMAIL,
-          subject: `New bulk enquiry ${quoteNumber}`,
+          subject: `${isSupplierOffer ? 'New supplier offer' : 'New bulk enquiry'} ${quoteNumber}`,
           text: [
-            `New RFQ ${quoteNumber}`,
-            `Buyer: ${name}`,
-            `Company: ${company_name?.trim() || 'Individual / Commercial Buyer'}`,
+            `${isSupplierOffer ? 'SUPPLIER OFFER — FreshRoots buying' : 'BUYER REQUEST'} ${quoteNumber}`,
+            `${isSupplierOffer ? 'Supplier' : 'Buyer'}: ${name}`,
+            `Company: ${company_name?.trim() || (isSupplierOffer ? 'Individual Supplier' : 'Individual / Commercial Buyer')}`,
             `Phone: ${phone || 'Not provided'}`,
             `Email: ${email || 'Not provided'}`,
             `Product: ${finalTitle}`,
             `Requested: ${qty} ${unitOfMeasure}`,
-            `Destination: ${deliveryCity}`,
+            `${isSupplierOffer ? 'Pickup location' : 'Destination'}: ${deliveryCity}`,
+            ...(campaignInfo ? [`Campaign: ${campaignInfo}`] : []),
           ].join('\n'),
         }, 'rfq_admin_notification'));
       }
@@ -273,7 +287,7 @@ export async function POST(request: NextRequest) {
         id: inserted[0].id,
         quote_number: quoteNumber,
         contact_person: name,
-        product_title: finalTitle,
+        product_title: storedTitle,
         requested_quantity: qty,
         unit: unitOfMeasure,
         status: 'submitted',

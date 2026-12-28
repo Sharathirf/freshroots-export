@@ -44,6 +44,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       images: [`${baseUrl}/products/ball-copra-4k.jpg`],
     },
     {
+      url: `${baseUrl}/wholesale/mature-coconuts`,
+      lastModified: CATALOG_LAST_MODIFIED,
+      changeFrequency: 'monthly',
+      priority: 0.9,
+    },
+    {
       url: `${baseUrl}/wholesale/mandi-rates`,
       lastModified: CATALOG_LAST_MODIFIED,
       changeFrequency: 'daily',

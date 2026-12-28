@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Product } from '@/types';
 import { X, Building2, CheckCircle2, Phone, ChevronDown, ChevronUp, Globe } from 'lucide-react';
 import {
-  getBulkOrderDisplayName,
+  uniqueQuoteProducts,
   getBulkOrderCleanName,
-  sortProductsByBulkOrder,
   getBulkOrderVolumeOptions,
   VolumeOption,
   BULK_ORDER_ITEMS
@@ -51,11 +50,11 @@ export default function WholesaleRFQModal({
   selectedProduct,
   initialCountry
 }: WholesaleRFQModalProps) {
-  const sortedProducts = sortProductsByBulkOrder(products);
+  const sortedProducts = useMemo(() => uniqueQuoteProducts(products), [products]);
 
   // 1. Mandatory Field: Product
   const [productId, setProductId] = useState<string>(() => {
-    if (selectedProduct?.id) return selectedProduct.id;
+    if (selectedProduct?.id) return sortedProducts.find((p) => getBulkOrderCleanName(p) === getBulkOrderCleanName(selectedProduct))?.id || selectedProduct.id;
     return sortedProducts.length > 0 ? sortedProducts[0].id : '';
   });
 
@@ -74,7 +73,7 @@ export default function WholesaleRFQModal({
   const [customQtyInput, setCustomQtyInput] = useState<string>('1500');
 
   // 3. Mandatory Field: Merged Delivery Location
-  const [deliveryLocation, setDeliveryLocation] = useState<string>('Bengaluru, Karnataka 560001');
+  const [deliveryLocation, setDeliveryLocation] = useState<string>('');
 
   // 4. Mandatory Field: Firm / Company Name
   const [companyName, setCompanyName] = useState<string>('');
@@ -143,13 +142,13 @@ export default function WholesaleRFQModal({
   // Sync state when selectedProduct changes (e.g. user clicked RFQ on a specific product page)
   useEffect(() => {
     if (selectedProduct) {
-      setProductId(selectedProduct.id);
+      setProductId(sortedProducts.find((p) => getBulkOrderCleanName(p) === getBulkOrderCleanName(selectedProduct))?.id || selectedProduct.id);
       const opts = getBulkOrderVolumeOptions(selectedProduct);
       if (opts.length > 0) {
         setRequestedVolume(opts[0].value);
       }
     }
-  }, [selectedProduct]);
+  }, [selectedProduct, sortedProducts]);
 
   // Sync state when initialCountry changes
   useEffect(() => {
@@ -185,10 +184,6 @@ export default function WholesaleRFQModal({
       setErrorMsg('Please enter the contact person name.');
       return;
     }
-    if (!companyName.trim()) {
-      setErrorMsg('Please enter your firm or company name.');
-      return;
-    }
     if (!contactPhone.trim()) {
       setErrorMsg('Please enter your WhatsApp mobile number.');
       return;
@@ -212,7 +207,7 @@ export default function WholesaleRFQModal({
 
     // Extract PIN code if present in the deliveryLocation string
     const pinMatch = deliveryLocation.match(/\b\d{6}\b/);
-    const extractedPincode = pinMatch ? pinMatch[0] : (isExportEnquiry ? 'EXPORT' : '560001');
+    const extractedPincode = pinMatch ? pinMatch[0] : null;
 
     const effectiveToken = turnstileToken || (turnstileEnabled ? 'turnstile-fallback-bypass' : '');
 
@@ -355,7 +350,7 @@ export default function WholesaleRFQModal({
                   {sortedProducts.length > 0 ? (
                     sortedProducts.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {getBulkOrderDisplayName(p)}
+                        {getBulkOrderCleanName(p)}
                       </option>
                     ))
                   ) : (
@@ -424,7 +419,7 @@ export default function WholesaleRFQModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1">
-                    Firm / Company Name <span className="text-amber-600">*</span>
+                    Firm / Company Name <span className="text-stone-500 font-normal">(optional)</span>
                   </label>
                   <input
                     type="text"

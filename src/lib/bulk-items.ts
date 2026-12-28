@@ -265,6 +265,17 @@ export function sortProductsByBulkOrder<T extends { sku?: string; slug?: string;
   });
 }
 
+/** One quote option per displayed commodity, keeping the first catalog match. */
+export function uniqueQuoteProducts<T extends { sku?: string; slug?: string; title?: string }>(products: T[]): T[] {
+  const seen = new Set<string>();
+  return sortProductsByBulkOrder(products).filter((product) => {
+    const key = getBulkOrderCleanName(product).toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export interface VolumeOption {
   value: string;
   label: string;
@@ -340,8 +351,8 @@ export function getBulkOrderVolumeOptions(item?: {
 
     case 7: // 7. Mature Coconuts
       return [
-        { value: '500', label: '500 Nuts (10 Bags of 50)', unitLabel: 'Nuts' },
-        { value: '1000', label: '1,000 Nuts (20 Bags of 50)', unitLabel: 'Nuts' },
+        { value: '500', label: '500 coconuts', unitLabel: 'Nuts' },
+        { value: '1000', label: '1,000 coconuts', unitLabel: 'Nuts' },
         { value: '2500', label: '2,500 Nuts (Tempo Mini Lot)', unitLabel: 'Nuts' },
         { value: '5000', label: '5,000 Nuts (Canter Truckload)', unitLabel: 'Nuts' },
         { value: '10000', label: '10,000 Nuts (Full 10-Wheeler Truck)', unitLabel: 'Nuts' },

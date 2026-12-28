@@ -174,12 +174,12 @@ async function runSeoTests() {
     const stagingSitemap = sitemap();
     assert.equal(stagingSitemap.length, 0, 'Staging sitemap must be empty array');
 
-    // Simulate production: must return 10 static (incl. /about) + 7 categories + 16 products + 6 guides + 3 hubs (copra, mandi, rfq) + 12 corridors = 54 total entries
+    // Simulate production: must return 10 static (incl. /about) + 7 categories + 16 products + 6 guides + 3 hubs (copra, mandi, rfq) + 12 corridors = 55 total entries
     delete process.env.APP_ENV;
     delete process.env.VERCEL_ENV;
     (process.env as any).NODE_ENV = 'production';
     const prodSitemap = sitemap();
-    assert.equal(prodSitemap.length, 54, `Expected 54 sitemap items (10 static + 7 categories + 16 products + 6 guides + 3 hubs + 12 corridors), got ${prodSitemap.length}`);
+    assert.equal(prodSitemap.length, 55, `Expected 55 sitemap items (10 static + 7 categories + 16 products + 6 guides + 3 hubs + 12 corridors), got ${prodSitemap.length}`);
 
     // Verify key programmatic SEO corridors & guides are present
     const sitemapUrls = prodSitemap.map((s) => s.url);

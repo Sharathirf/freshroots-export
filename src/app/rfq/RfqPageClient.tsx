@@ -5,17 +5,13 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { Product } from '@/types';
 import {
   Building2,
-  ShieldCheck,
-  Clock,
-  FileCheck2,
   ChevronDown,
   ChevronUp,
   Globe
 } from 'lucide-react';
 import {
-  getBulkOrderDisplayName,
+  uniqueQuoteProducts,
   getBulkOrderCleanName,
-  sortProductsByBulkOrder,
   getBulkOrderVolumeOptions,
   VolumeOption
 } from '@/lib/bulk-items';
@@ -46,20 +42,26 @@ const COUNTRY_DIALING_CODES: Record<string, string> = {
 
 interface RfqPageClientProps {
   products: Product[];
+  initialProductSku?: string;
+  source?: string;
+  showTradeDirection?: boolean;
 }
 
-export default function RfqPageClient({ products }: RfqPageClientProps) {
+export default function RfqPageClient({ products, initialProductSku, source = 'rfq_standalone_page', showTradeDirection = false }: RfqPageClientProps) {
   const searchParams = useSearchParams();
+  const [tradeDirection, setTradeDirection] = useState<'buy' | 'sell'>(() => showTradeDirection && searchParams.get('intent') === 'sell' ? 'sell' : 'buy');
   const router = useRouter();
 
-  const sortedProducts = sortProductsByBulkOrder(products);
+  const sortedProducts = uniqueQuoteProducts(products);
 
   // Read URL query params if user clicked from a product or export country
-  const paramProduct = searchParams.get('product') || searchParams.get('sku') || '';
+  const paramProduct = searchParams.get('product') || searchParams.get('sku') || initialProductSku || '';
   const paramCountry = searchParams.get('country') || searchParams.get('destination') || '';
+  const campaign = Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign'].map((key) => [key, (searchParams.get(key) || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80)]));
 
+  const matchedProduct = products.find((p) => p.id === paramProduct || p.slug === paramProduct || p.sku.toLowerCase() === paramProduct.toLowerCase());
   const initialProd =
-    sortedProducts.find(
+    sortedProducts.find((p) => matchedProduct && getBulkOrderCleanName(p) === getBulkOrderCleanName(matchedProduct)) || sortedProducts.find(
       (p) =>
         p.id === paramProduct ||
         p.slug === paramProduct ||
@@ -88,7 +90,7 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
       const match = EXPORT_COUNTRIES.find((c) => c.name.toLowerCase().includes(paramCountry.toLowerCase()));
       return match ? `${match.majorPort.split('/')[0].trim()} Port (${paramCountry})` : paramCountry;
     }
-    return 'Bengaluru, Karnataka 560001';
+    return '';
   });
 
   // 4. Mandatory Field: Firm / Company Name
@@ -151,8 +153,8 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
   const [turnstileToken, setTurnstileToken] = useState('');
 
   useEffect(() => {
-    track('rfq_started', { source: 'rfq_standalone_page' });
-  }, []);
+    track('rfq_started', { source });
+  }, [source]);
 
   const currentOption = volumeOptions.find((o) => o.value === requestedVolume) || volumeOptions[0];
   const unitLabel = currentOption?.unitLabel || 'Units';
@@ -172,16 +174,12 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
       setErrorMsg('Please enter the contact person name.');
       return;
     }
-    if (!companyName.trim()) {
-      setErrorMsg('Please enter your firm or company name.');
-      return;
-    }
     if (!contactPhone.trim()) {
       setErrorMsg('Please provide your WhatsApp mobile number.');
       return;
     }
     if (!deliveryLocation.trim()) {
-      setErrorMsg('Please enter your delivery location (City, State, PIN).');
+      setErrorMsg('Please enter your delivery location (city or destination).');
       return;
     }
 
@@ -198,7 +196,7 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
     setErrorMsg(null);
 
     const pinMatch = deliveryLocation.match(/\b\d{6}\b/);
-    const extractedPincode = pinMatch ? pinMatch[0] : (isExportEnquiry ? 'EXPORT' : '560001');
+    const extractedPincode = pinMatch ? pinMatch[0] : null;
 
     const effectiveToken = turnstileToken || (turnstileEnabled ? 'turnstile-fallback-bypass' : '');
 
@@ -219,6 +217,8 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          inquiry_type: tradeDirection === 'sell' ? 'supplier_offer' : 'buyer_request',
+          campaign,
           customer_name: contactPerson.trim(),
           contact_person: contactPerson.trim(),
           contact_phone: formattedPhone,
@@ -227,7 +227,7 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
           company_name: companyName.trim(),
           gstin: gstin.trim() || null,
           product_id: currentProd?.id || productId,
-          product_title: getBulkOrderCleanName(currentProd),
+          product_title: showTradeDirection ? 'Mature coconuts' : getBulkOrderCleanName(currentProd),
           requested_quantity: finalQty,
           unit: unitLabel,
           destination_city: deliveryLocation.trim(),
@@ -240,9 +240,9 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
 
       const data = await res.json();
       if (data.success) {
-        track('rfq_submitted', { source: 'rfq_standalone_page', unit: unitLabel });
+        track(tradeDirection === 'sell' ? 'supplier_offer_submitted' : 'rfq_submitted', { source, product: currentProd?.sku, unit: unitLabel, ...campaign });
         router.push(
-          `/rfq-success?quote=${encodeURIComponent(data.quotation.quote_number)}&company=${encodeURIComponent(companyName || contactPerson)}&export=${isExportEnquiry ? 'true' : 'false'}`
+          `/rfq-success?quote=${encodeURIComponent(data.quotation.quote_number)}&company=${encodeURIComponent(companyName || contactPerson)}&export=${isExportEnquiry ? 'true' : 'false'}&type=${tradeDirection}`
         );
       } else {
         setErrorMsg(data.error || 'Failed to submit quotation request. Please check inputs.');
@@ -264,12 +264,22 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
             <span>B2B Commercial Procurement Desk</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight">
-            Request Wholesale Volume Quotation
+            {tradeDirection === 'sell' ? 'Offer coconuts for sale' : 'Request a wholesale quote'}
           </h1>
           <p className="text-stone-600 text-xs sm:text-sm mt-1.5 leading-relaxed">
-            Direct mandi truckloads and tempo lots for oil mills, caterers, food processors, institutional buyers, and export partners.
+            {tradeDirection === 'sell' ? 'Tell us what you have available and where it is located. Our team will contact you to discuss your offer.' : 'Tell us what you need and our team will contact you to discuss availability, pricing and delivery.'}
           </p>
         </div>
+
+        {showTradeDirection && (
+          <fieldset className="mb-6">
+            <legend className="mb-2 text-sm font-bold text-stone-800">What would you like to do?</legend>
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => setTradeDirection('buy')} aria-pressed={tradeDirection === 'buy'} className={`rounded-xl border px-4 py-3 text-sm font-bold ${tradeDirection === 'buy' ? 'border-emerald-700 bg-emerald-50 text-emerald-900' : 'border-stone-300 text-stone-700'}`}>Buy coconuts</button>
+              <button type="button" onClick={() => setTradeDirection('sell')} aria-pressed={tradeDirection === 'sell'} className={`rounded-xl border px-4 py-3 text-sm font-bold ${tradeDirection === 'sell' ? 'border-emerald-700 bg-emerald-50 text-emerald-900' : 'border-stone-300 text-stone-700'}`}>Sell coconuts</button>
+            </div>
+          </fieldset>
+        )}
 
         {errorMsg && (
           <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm font-medium">
@@ -289,9 +299,9 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
               className="w-full bg-white border border-stone-300 rounded-xl px-3.5 py-3 text-stone-900 font-semibold text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none transition shadow-sm"
               required
             >
-              {sortedProducts.map((p, idx) => (
+              {(showTradeDirection ? sortedProducts.filter((p) => p.sku === initialProductSku) : sortedProducts).map((p) => (
                 <option key={p.id} value={p.id}>
-                  {idx + 1}. {getBulkOrderDisplayName(p)}
+                  {showTradeDirection ? 'Mature coconuts' : getBulkOrderCleanName(p)}
                 </option>
               ))}
             </select>
@@ -338,7 +348,7 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
           {/* Field 3: Merged Delivery Location (Mandatory) */}
           <div>
             <label className="block text-xs font-bold text-stone-700 mb-1">
-              Delivery Location (City, State, PIN Code) <span className="text-amber-600">*</span>
+              {tradeDirection === 'sell' ? 'Pickup city or location' : 'Delivery city or destination'} <span className="text-amber-600">*</span>
             </label>
             <input
               type="text"
@@ -350,34 +360,9 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
             />
           </div>
 
-          {/* Fields 4 & 5: Firm / Company Name & Contact Person (Mandatory) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                Firm / Company Name <span className="text-amber-600">*</span>
-              </label>
-              <input
-                type="text"
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="e.g. Kaveri Agro Products Pvt Ltd"
-                className="w-full bg-white border border-stone-300 rounded-xl px-3.5 py-3 text-stone-900 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none transition shadow-sm"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                Contact Person Name <span className="text-amber-600">*</span>
-              </label>
-              <input
-                type="text"
-                value={contactPerson}
-                onChange={(e) => setContactPerson(e.target.value)}
-                placeholder="e.g. Mr. K. Murthy"
-                className="w-full bg-white border border-stone-300 rounded-xl px-3.5 py-3 text-stone-900 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none transition shadow-sm"
-                required
-              />
-            </div>
+          <div>
+            <label htmlFor="rfq-name" className="block text-xs font-bold text-stone-700 mb-1">Your name <span className="text-amber-600">*</span></label>
+            <input id="rfq-name" type="text" value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} autoComplete="name" placeholder="Your name" className="w-full bg-white border border-stone-300 rounded-xl px-3.5 py-3 text-stone-900 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" required />
           </div>
 
           {/* Field 6: WhatsApp Mobile (Mandatory - Defaults to 91, fully editable) */}
@@ -441,6 +426,10 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
 
             {showOptionalDetails && (
               <div className="mt-3 p-4 rounded-2xl bg-stone-50 border border-stone-200/90 space-y-3 animate-in fade-in slide-in-from-top-2 duration-150">
+                <div>
+                  <label htmlFor="rfq-company" className="block text-[11px] font-bold text-stone-600 mb-1">Company name (optional)</label>
+                  <input id="rfq-company" type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} autoComplete="organization" className="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-stone-900 text-sm" />
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-stone-600 mb-1">
@@ -557,52 +546,14 @@ export default function RfqPageClient({ products }: RfqPageClientProps) {
               disabled={isSubmitting}
               className="w-full bg-linear-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base py-3.5 px-6 rounded-2xl shadow-lg shadow-orange-950/20 transition flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-60"
             >
-              <span>{isSubmitting ? 'Submitting Quotation Request…' : 'Submit Wholesale RFQ →'}</span>
+              <span>{isSubmitting ? 'Submitting Quotation Request…' : tradeDirection === 'sell' ? 'Send my offer →' : 'Request a quote →'}</span>
             </button>
 
-            <p className="text-[11px] text-stone-500 text-center flex items-center justify-center gap-1.5 font-medium">
-              <span className="text-emerald-700 font-bold">✓ GST-compliant e-invoice</span>
-              <span>&bull;</span>
-              <span>Weighbridge slip provided</span>
-              <span>&bull;</span>
-              <span>Spot mandi rate in 90 mins</span>
-            </p>
+            <p className="text-xs text-stone-600 text-center">{tradeDirection === 'sell' ? 'We will contact you to discuss your offer and pickup.' : 'We will contact you to discuss availability, pricing and delivery.'}</p>
           </div>
         </form>
       </div>
 
-      {/* Assurance Badges Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-stone-200 rounded-2xl p-4 flex items-center gap-3 shadow-sm">
-          <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center shrink-0">
-            <Clock className="w-4 h-4" />
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-stone-900">48-Hour Rate Lock</h4>
-            <p className="text-[11px] text-stone-500">Protection against Mandi spot spikes</p>
-          </div>
-        </div>
-
-        <div className="bg-white border border-stone-200 rounded-2xl p-4 flex items-center gap-3 shadow-sm">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0">
-            <FileCheck2 className="w-4 h-4" />
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-stone-900">GST Input Tax Credit</h4>
-            <p className="text-[11px] text-stone-500">Full 100% compliant e-invoicing</p>
-          </div>
-        </div>
-
-        <div className="bg-white border border-stone-200 rounded-2xl p-4 flex items-center gap-3 shadow-sm">
-          <div className="w-9 h-9 rounded-xl bg-lime-50 text-[#3b6d11] flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-4 h-4" />
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-stone-900">Origin Certified</h4>
-            <p className="text-[11px] text-stone-500">Zero broker markups direct from yard</p>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

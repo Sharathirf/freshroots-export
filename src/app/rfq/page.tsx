@@ -12,7 +12,7 @@ const siteUrl = getSiteUrl();
 export const metadata: Metadata = {
   title: 'Request Wholesale Volume Quotation (RFQ) | FreshRoots Export B2B Desk',
   description:
-    'Submit an official commercial B2B RFQ for farm-gate agricultural commodities: Tiptur Ball Copra, Coconuts, Arecanut, Wood-Pressed Oils, and Ragi. 90-minute turnaround with guaranteed 48-hour spot price lock.',
+    'Submit an official commercial B2B RFQ for farm-gate agricultural commodities: Tiptur Ball Copra, Coconuts, Arecanut, Wood-Pressed Oils, and Ragi. Share your quantity and delivery location to request a quote.',
   keywords: [
     'wholesale rfq',
     'agricultural commodity quotation',

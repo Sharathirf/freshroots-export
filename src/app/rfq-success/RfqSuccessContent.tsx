@@ -1,17 +1,13 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   CheckCircle2,
-  Clock,
   Phone,
   ArrowRight,
-  ShieldCheck,
   Building2,
-  FileCheck2,
-  Truck,
 } from 'lucide-react';
 
 export default function RfqSuccessContent() {
@@ -19,21 +15,11 @@ export default function RfqSuccessContent() {
   const quoteNumber = searchParams.get('quote') || searchParams.get('id') || 'SUBMITTED';
   const company = searchParams.get('company') || 'Procurement Partner';
   const isExport = searchParams.get('export') === 'true';
+  const isSupplierOffer = searchParams.get('type') === 'sell';
 
   const whatsappMessage = encodeURIComponent(
-    `Hello Sharath, I have submitted an official quotation request (Quote: ${quoteNumber}) on freshrootsexport.com for ${company}. Please expedite our pricing docket.`
+    isSupplierOffer ? `Hello FreshRoots, I submitted a supplier offer (${quoteNumber}) for ${company}. Please contact me to discuss it.` : `Hello FreshRoots, I submitted a quotation request (${quoteNumber}) for ${company}. Please contact me to discuss it.`
   );
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && (window as any).gtag) {
-      (window as any).gtag('event', 'generate_lead', {
-        event_category: 'RFQ',
-        event_label: quoteNumber,
-        value: 1.0,
-        currency: 'INR',
-      });
-    }
-  }, [quoteNumber]);
 
   return (
     <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-stone-200 w-full text-center space-y-8">
@@ -47,7 +33,7 @@ export default function RfqSuccessContent() {
             {isExport ? 'International Export RFQ Docket' : 'Commercial Procurement Docket'}
           </span>
           <h1 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight pt-2">
-            Quotation Request Registered
+            {isSupplierOffer ? 'Your supplier offer was received' : 'Quotation Request Registered'}
           </h1>
           <p className="text-stone-600 text-xs sm:text-sm max-w-lg mx-auto">
             Thank you. Your inquiry has been routed directly to the Mandi Procurement &amp; Export Desk in Karnataka.
@@ -72,55 +58,9 @@ export default function RfqSuccessContent() {
           </span>
         </div>
 
-        <div className="flex justify-between items-center border-b border-stone-200 pb-2.5">
-          <span className="text-stone-500 font-medium">Response SLA:</span>
-          <span className="font-bold text-amber-800 flex items-center gap-1">
-            <Clock className="w-4 h-4" />
-            Within 90 Minutes (Working Hours)
-          </span>
-        </div>
-
-        <div className="flex justify-between items-center">
-          <span className="text-stone-500 font-medium">Spot Price Lock:</span>
-          <span className="font-bold text-emerald-800 flex items-center gap-1">
-            <ShieldCheck className="w-4 h-4" />
-            Guaranteed for 48 Hours
-          </span>
-        </div>
       </div>
 
-      {/* Next Steps Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left max-w-2xl mx-auto pt-2">
-        <div className="p-3.5 bg-stone-50/80 rounded-xl border border-stone-100 space-y-1">
-          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-            <FileCheck2 className="w-4 h-4 text-emerald-700" />
-            <span>1. Lot Allocation</span>
-          </div>
-          <p className="text-[11px] text-stone-500 leading-snug">
-            Batch grading, moisture testing &amp; weight confirmation at source warehouse.
-          </p>
-        </div>
-
-        <div className="p-3.5 bg-stone-50/80 rounded-xl border border-stone-100 space-y-1">
-          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-            <Truck className="w-4 h-4 text-emerald-700" />
-            <span>2. Freight &amp; Logistics</span>
-          </div>
-          <p className="text-[11px] text-stone-500 leading-snug">
-            Dynamic transit calculation for truckload or 20ft/40ft container shipping.
-          </p>
-        </div>
-
-        <div className="p-3.5 bg-stone-50/80 rounded-xl border border-stone-100 space-y-1">
-          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-            <ShieldCheck className="w-4 h-4 text-emerald-700" />
-            <span>3. Formal Quotation</span>
-          </div>
-          <p className="text-[11px] text-stone-500 leading-snug">
-            Proforma invoice with GST, bank details &amp; dispatch schedule issued.
-          </p>
-        </div>
-      </div>
+      <p className="text-sm text-stone-600">{isSupplierOffer ? 'Our team will review your offer and contact you to discuss the details.' : 'Our team will contact you to discuss your requirements and quotation.'}</p>
 
       {/* Action Buttons */}
       <div className="pt-4 flex flex-col sm:flex-row gap-3 justify-center items-center">

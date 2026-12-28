@@ -255,6 +255,7 @@ export default function HomePage() {
                     <span className="text-amber-400 font-mono">→</span>
                   </button>
                 </div>
+                <Link href="/wholesale/mature-coconuts" className="mt-4 inline-block text-sm font-bold text-emerald-900 underline underline-offset-4">Buy or sell mature coconuts in bulk →</Link>
               </div>
             </div>
           </div>

@@ -113,8 +113,7 @@ export function track(event: string, properties: AnalyticsProperties = {}) {
       } else if (event === 'rfq_submitted') {
         win.gtag('event', 'generate_lead', {
           event_category: 'B2B Wholesale Procurement RFQ',
-          event_label: properties.product || properties.category,
-          value: properties.quantity || 1
+          event_label: properties.product || properties.category
         });
       } else if (event === 'cart_viewed') {
         win.gtag('event', 'view_cart', {
