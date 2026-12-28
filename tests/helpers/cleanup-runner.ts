@@ -16,6 +16,15 @@ export async function executeAuthorizedDataCleanup(options: {
   clearAbandonedCarts?: boolean;
   retainGenuineData?: boolean;
 } = { clearAllHistoricalTestOrders: true, clearAutomationTestRfqs: true, clearAbandonedCarts: true, retainGenuineData: true }): Promise<CleanupReport> {
+  // This legacy utility issues unfiltered DELETEs. It is only safe on a
+  // disposable, explicitly selected local database, never on the default DB.
+  const dbUrl = process.env.DATABASE_URL;
+  const parsed = dbUrl ? new URL(dbUrl) : null;
+  if (!parsed || !['localhost', '127.0.0.1'].includes(parsed.hostname) ||
+      !/^\/freshroots_qa_[a-z0-9_]+$/.test(parsed.pathname) ||
+      process.env.ALLOW_DESTRUCTIVE_QA_CLEANUP !== 'isolated-local-database-only') {
+    throw new Error('Cleanup refused: use an isolated local freshroots_qa_* database and explicit cleanup authorization.');
+  }
   const client = await pool.connect();
   const failures: string[] = [];
   const removed: Record<string, number> = {};

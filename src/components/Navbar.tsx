@@ -77,6 +77,9 @@ export default function Navbar({
     signOut
   } = useAuth();
   const { wishlistCount, setIsWatchlistOpen } = useWishlist();
+  // Server-rendered controls cannot respond until React has attached handlers.
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => { setInteractive(true); }, []);
 
   // Live Search state
   const [searchQuery, setSearchQuery] = useState(searchQueryValue || '');
@@ -525,6 +528,7 @@ export default function Navbar({
             {!isLoggedIn ? (
               <button
                 type="button"
+                disabled={!interactive}
                 onClick={() => setIsSignInModalOpen(true)}
                 className="h-9 sm:h-10 flex items-center gap-1 sm:gap-1.5 text-xs font-bold text-stone-700 hover:text-[#3b6d11] px-2 sm:px-3 border border-stone-200 rounded-xl hover:bg-stone-50 whitespace-nowrap transition shrink-0"
                 title="Customer Sign In & Sign Up"

@@ -27,7 +27,7 @@ For staging set `QA_ENV=staging` and `STAGING_URL` to the isolated staging URL. 
 
 ## GitHub setup
 
-1. Push this branch and enable Actions for the repository. Create repository **variable** `QA_STAGING_URL` with the isolated staging URL. If missing, the daily workflow reports staging as unavailable and fails after the email step.
+1. Push this branch and enable Actions for the repository. GitHub requires the connected authorization to have `workflow` scope for workflow-file pushes. Create repository **variable** `QA_STAGING_URL` with the isolated staging URL. If missing, the daily workflow reports staging as unavailable and fails after the email step.
 2. In repository **Secrets and variables → Actions**, add `SMTP_HOST`, `SMTP_PORT` (465 or 587), `SMTP_USER`, `SMTP_PASS`, `REPORT_FROM`, and `REPORT_TO` (comma-separated addresses). Use provider-issued credentials/app password; keep them out of Git and chat. SMTP 465 uses TLS; 587 requires STARTTLS. The `REPORT_FROM` sender must be authorized by the SMTP provider.
 3. The schedule `30 2 * * *` runs at 02:30 UTC = 08:00 India time throughout the year. Scheduled GitHub runs can be delayed; the email date records report generation, not a guaranteed 08:00 arrival. Change the cron to adjust the time. Manual workflow dispatch can select environments and suite.
 4. Use Actions → Daily FreshRoots QA report → Run workflow, initially on staging after secrets are configured. The email step is `always()` and the job fails after reporting if tests or SMTP fail. Setup failures can prevent generation/sending when dependencies are unavailable, so use GitHub's own workflow-failure notifications as a separate operational safeguard.
@@ -45,6 +45,7 @@ The email contains only test IDs, status, environment, duration and run links; i
 - Browser unavailable: run the Playwright install command; use the same Playwright package version as the lockfile.
 - Timeout: inspect the private Actions artifact. Rerun in staging; do not work around failures by enabling live order/payment tests.
 - Regression and E2E: blocked scenarios are tracked in the matrix; no skipped test is presented as a pass.
+- The older cleanup command performs broad deletes and is guarded to run only against an explicitly authorized disposable local `freshroots_qa_*` database. Never use it against production, staging with real users, or the default local database.
 
 ## Trust hotfix release gate
 
