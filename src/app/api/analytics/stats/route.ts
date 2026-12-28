@@ -67,10 +67,10 @@ export async function GET() {
         SELECT
           visitor_id,
           device_type,
-          COALESCE(device_name, CASE WHEN device_type = 'mobile' THEN 'Mobile Device' ELSE 'Desktop Browser' END) as device_name,
-          COALESCE(city, 'Karnataka Region') as city,
-          COALESCE(region, 'KA') as region,
-          COALESCE(country, 'IN') as country,
+          COALESCE(to_jsonb(site_visits)->>'device_name', CASE WHEN device_type = 'mobile' THEN 'Mobile Device' ELSE 'Desktop Browser' END) as device_name,
+          to_jsonb(site_visits)->>'city' as city,
+          to_jsonb(site_visits)->>'region' as region,
+          to_jsonb(site_visits)->>'country' as country,
           path,
           created_at
         FROM site_visits
@@ -185,7 +185,7 @@ export async function GET() {
       visitorId: r.visitor_id,
       deviceType: r.device_type,
       deviceName: r.device_name,
-      location: `${r.city}, ${r.region} (${r.country})`,
+      location: [r.city, r.region, r.country].filter(Boolean).join(', ') || 'Unknown location',
       path: r.path,
       createdAt: r.created_at,
       latestAction: latestEventsByVisitor[r.visitor_id]?.label || null,

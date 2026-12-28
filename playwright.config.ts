@@ -9,7 +9,8 @@ const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
-  globalTeardown: require.resolve('./tests/helpers/global-teardown.ts'),
+  // Test cleanup deletes database rows and must never run implicitly.
+  globalTeardown: process.env.PLAYWRIGHT_CLEANUP === 'explicitly-authorized' ? require.resolve('./tests/helpers/global-teardown.ts') : undefined,
   timeout: 60 * 1000,
   expect: {
     timeout: 10 * 1000,

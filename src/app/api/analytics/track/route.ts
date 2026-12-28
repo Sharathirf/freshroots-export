@@ -82,11 +82,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, ignored: true, reason: 'admin_device_cookie' });
     }
 
-    await pool.query(
+    try { await pool.query(
       `INSERT INTO site_visits (visitor_id, path, referrer, user_agent, device_type, device_name, city, region, country, ip_address, created_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
       [visitorId, path, referrer, userAgent.slice(0, 512), deviceType, deviceName, city, region, country, ipAddress]
-    );
+    ); } catch (error: unknown) {
+      // Older databases have only the original visit columns. Keep recording
+      // visits until their optional device and location columns are migrated.
+      if ((error as { code?: string }).code !== '42703') throw error;
+      await pool.query(
+        `INSERT INTO site_visits (visitor_id, path, referrer, user_agent, device_type, created_at)
+         VALUES ($1, $2, $3, $4, $5, NOW())`,
+        [visitorId, path, referrer, userAgent.slice(0, 512), deviceType]
+      );
+    }
 
     return NextResponse.json({ success: true, visitor_id: visitorId });
   } catch (error: any) {
