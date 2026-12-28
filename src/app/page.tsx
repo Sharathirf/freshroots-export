@@ -2,16 +2,17 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import Navbar from '@/components/Navbar';
 import CartDrawer from '@/components/CartDrawer';
 import ProductCard from '@/components/ProductCard';
-import WholesaleRFQModal from '@/components/WholesaleRFQModal';
-import EnquiryModal from '@/components/EnquiryModal';
+const WholesaleRFQModal = dynamic(() => import('@/components/WholesaleRFQModal'));
+const EnquiryModal = dynamic(() => import('@/components/EnquiryModal'));
 import Footer from '@/components/Footer';
 import ActiveOrderBanner from '@/components/ActiveOrderBanner';
 import GlobalExportCorridors from '@/components/GlobalExportCorridors';
 import FarmerTestimonials from '@/components/FarmerTestimonials';
-import CertificateViewerModal from '@/components/CertificateViewerModal';
+const CertificateViewerModal = dynamic(() => import('@/components/CertificateViewerModal'));
 import { useAuth } from '@/context/AuthContext';
 import { Product } from '@/types';
 import { getAllCatalogProducts } from '@/lib/catalog';
@@ -69,7 +70,8 @@ export default function HomePage() {
   const [products, setProducts] = useState<Product[]>(() => getAllCatalogProducts());
   const [activeTab, setActiveTab] = useState<CatalogTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
   const [isRFQOpen, setIsRFQOpen] = useState(false);
   const [selectedProductForRFQ, setSelectedProductForRFQ] = useState<Product | null>(null);
   const [rfqCountry, setRfqCountry] = useState<string>('India');
@@ -92,11 +94,12 @@ export default function HomePage() {
       try {
         const res = await fetch('/api/products');
         const data = await res.json();
-        if (data.success && Array.isArray(data.products) && data.products.length > 0) {
-          setProducts(data.products);
-        }
+        if (!res.ok || !data.success || !Array.isArray(data.products)) throw new Error('Catalog unavailable');
+        setProducts(data.products);
+        setCatalogUnavailable(data.source === 'catalog');
       } catch (err) {
         console.error('Failed to load products:', err);
+        setCatalogUnavailable(true);
       } finally {
         setLoading(false);
       }
@@ -327,6 +330,11 @@ export default function HomePage() {
             </div>
           )}
 
+          {catalogUnavailable && (
+            <p role="status" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+              Live product information is temporarily unavailable. Prices and availability will be confirmed when you order.
+            </p>
+          )}
           {/* Product Grid - Compact 4 columns on desktop, retail first, bulk-only last */}
           {loading ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5 py-4">
@@ -567,26 +575,26 @@ export default function HomePage() {
       <Footer />
 
       {/* 7. On-demand Wholesale RFQ Modal */}
-      <WholesaleRFQModal
+      {isRFQOpen && <WholesaleRFQModal
         isOpen={isRFQOpen}
         onClose={() => setIsRFQOpen(false)}
         products={products}
         selectedProduct={selectedProductForRFQ}
         initialCountry={rfqCountry}
-      />
+      />}
 
       {/* 7. On-demand Enquiry Modal */}
-      <EnquiryModal
+      {isEnquiryOpen && <EnquiryModal
         isOpen={isEnquiryOpen}
         onClose={() => setIsEnquiryOpen(false)}
-      />
+      />}
 
       {/* 8. Statutory Trade Certificate Viewer Modal */}
-      <CertificateViewerModal
+      {isCertModalOpen && <CertificateViewerModal
         isOpen={isCertModalOpen}
         onClose={() => setIsCertModalOpen(false)}
         defaultTab={certTab}
-      />
+      />}
     </div>
   );
 }

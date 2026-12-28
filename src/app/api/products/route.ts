@@ -53,23 +53,7 @@ export async function GET(request: NextRequest) {
     sql += ` GROUP BY p.id, review_summary.average_rating, review_summary.review_count ORDER BY p.retail_price_inr ASC`;
 
     const rows = await query(sql, params);
-    if (!rows || rows.length === 0) {
-      const fallback = getCatalogProductsByCategory(category || 'all');
-      return NextResponse.json({ success: true, count: fallback.length, products: fallback });
-    }
-
-    // Auto-sync canonical prices between catalog and database
     const catalogMap = new Map(CATALOG_PRODUCTS.map((cp) => [cp.sku, cp]));
-    for (const r of rows) {
-      const canonical = catalogMap.get(r.sku);
-      if (canonical && Number(r.retail_price_inr) !== Number(canonical.retail_price_inr)) {
-        await query(
-          `UPDATE products SET retail_price_inr = $1, wholesale_benchmark_price_inr = $2 WHERE sku = $3`,
-          [canonical.retail_price_inr, canonical.wholesale_benchmark_price_inr, canonical.sku]
-        ).catch(() => {});
-        r.retail_price_inr = canonical.retail_price_inr.toFixed(2);
-      }
-    }
 
     const products = rows.map((product) => {
       const canonical = catalogMap.get(product.sku);
@@ -79,9 +63,9 @@ export async function GET(request: NextRequest) {
         image_url: getProductImageUrl(product.sku, product.image_url)
       };
     });
-    return NextResponse.json({ success: true, count: products.length, products });
+    return NextResponse.json({ success: true, source: 'database', count: products.length, products });
   } catch {
     const fallback = getCatalogProductsByCategory(category || 'all');
-    return NextResponse.json({ success: true, count: fallback.length, products: fallback });
+    return NextResponse.json({ success: true, source: 'catalog', count: fallback.length, products: fallback });
   }
 }

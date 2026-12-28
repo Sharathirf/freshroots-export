@@ -22,11 +22,11 @@ const securityHeaders = [
     key: 'Content-Security-Policy',
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://challenges.cloudflare.com https://us.i.posthog.com https://us-assets.i.posthog.com https://checkout.razorpay.com https://*.razorpay.com https://va.vercel-scripts.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://challenges.cloudflare.com https://us.i.posthog.com https://us-assets.i.posthog.com https://checkout.razorpay.com https://*.razorpay.com https://va.vercel-scripts.com https://static.cloudflareinsights.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: blob: https://images.unsplash.com https://api.qrserver.com https://upload.wikimedia.org https://www.googletagmanager.com https://*.google-analytics.com https://*.razorpay.com",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "connect-src 'self' https://*.neon.tech https://us.i.posthog.com https://challenges.cloudflare.com https://api.razorpay.com https://*.razorpay.com https://www.google-analytics.com https://va.vercel-scripts.com https://*.sentry.io https://*.ingest.sentry.io",
+      "connect-src 'self' https://*.neon.tech https://us.i.posthog.com https://challenges.cloudflare.com https://api.razorpay.com https://*.razorpay.com https://www.google-analytics.com https://va.vercel-scripts.com https://*.sentry.io https://*.ingest.sentry.io https://cloudflareinsights.com",
       "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com",
       "object-src 'none'",
       "base-uri 'self'",
