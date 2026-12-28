@@ -59,10 +59,6 @@ export async function POST(req: Request) {
 
     // 1. Never track admin or API routes under any circumstances
     if (path.startsWith('/admin') || path.startsWith('/api')) {
-      // Auto-purge this admin visitor device if it was previously logged while browsing public pages
-      try {
-        await pool.query("DELETE FROM site_visits WHERE visitor_id = $1 OR path LIKE '/admin%'", [visitorId]);
-      } catch {}
       return NextResponse.json({ success: true, ignored: true, reason: 'admin_route_blocked' });
     }
 
