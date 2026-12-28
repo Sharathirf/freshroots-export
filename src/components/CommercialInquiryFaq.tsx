@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, Send, CheckCircle2 } from 'lucide-react';
 import { BULK_ORDER_ITEMS } from '@/lib/bulk-items';
-import TurnstileChallenge, { turnstileEnabled } from '@/components/TurnstileChallenge';
+import TurnstileChallenge from '@/components/TurnstileChallenge';
 import { track } from '@/lib/analytics';
 
 interface FaqItem {
@@ -83,7 +83,7 @@ export default function CommercialInquiryFaq() {
       return;
     }
 
-    const effectiveToken = turnstileToken || (turnstileEnabled ? 'turnstile-fallback-bypass' : '');
+    const effectiveToken = turnstileToken;
 
     setIsSubmitting(true);
     setErrorMsg(null);

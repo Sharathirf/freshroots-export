@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Product } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
-import { ShoppingBag, Star, Building2, Heart } from 'lucide-react';
+import { ShoppingBag, Building2, Heart } from 'lucide-react';
 import { useWishlist } from '@/context/WishlistContext';
 import { getDefaultVariant } from '@/lib/variants';
 import { track } from '@/lib/analytics';
@@ -161,7 +161,6 @@ export default function ProductCard({ product, onSelectForRFQ }: ProductCardProp
 
   const rawActivePrice = defaultVariant ? defaultVariant.price : Number(product.retail_price_inr);
   const displayPrice = rawActivePrice;
-  const originalMrp = Math.round(displayPrice / 0.85);
 
   const isBulkOnly = Boolean(
     product.sku.includes('BLK') ||
@@ -177,20 +176,11 @@ export default function ProductCard({ product, onSelectForRFQ }: ProductCardProp
     product.slug.includes('arecanut')
   );
 
-  const isHeroSale = (
-    product.sku === 'COP-BAL-BOX-15K' ||
-    product.sku === 'DAI-GHE-BIL-01L' ||
-    product.sku === 'MIL-RAG-ORG-05K' ||
-    product.sku === 'FLR-RAG-ORG-05K'
-  );
-
   const unitSubtitle = defaultVariant ? defaultVariant.packSize : product.unit_of_measure;
   const priceUnit = defaultVariant?.unitOfMeasure || product.unit_of_measure;
-  const reviewCount = Number(product.review_count || 0);
-  const averageRating = Number(product.average_rating || 0);
   const displayImageUrl = getProductImageUrl(product.sku, product.image_url);
 
-  let supportingInfo = 'Free Doorstep Delivery • Pan-India Courier';
+  let supportingInfo = 'Free courier to serviceable PIN codes';
   if (product.sku === 'NUR-ARE-PLT-01Y') {
     supportingInfo = '₹77 / plant • Field-Ready 1-Year Saplings';
   } else if (product.sku === 'NUR-COC-PLT-01Y') {
@@ -206,9 +196,9 @@ export default function ProductCard({ product, onSelectForRFQ }: ProductCardProp
   } else if (product.sku?.includes('FLR') || product.slug?.includes('flour')) {
     supportingInfo = 'Slow Stone-Ground • 100% Pure Grain';
   } else if (product.sku === 'COC-SEMI-25P-15K') {
-    supportingInfo = '15 kg Mesh Bag • Free Doorstep Delivery';
+    supportingInfo = '15 kg Mesh Bag • serviceable PIN codes';
   } else if (product.sku === 'COP-BAL-BOX-15K') {
-    supportingInfo = '15 kg Master Box • Free Doorstep Delivery';
+    supportingInfo = '15 kg Master Box • serviceable PIN codes';
   } else if (product.category === 'arecanut' || product.sku === 'ARE-BLK-ADK-01Q') {
     supportingInfo = 'Minimum bulk lot: 100 kg (1 Quintal)';
   } else if (product.sku === 'COC-TND-BLK-LOT' || product.slug.includes('tender')) {
@@ -261,12 +251,7 @@ export default function ProductCard({ product, onSelectForRFQ }: ProductCardProp
               loading="lazy"
             />
 
-            {/* Optional minimal sale badge */}
-            {isHeroSale && (
-              <div className="absolute top-2 left-2 z-10 bg-emerald-800 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs select-none">
-                Sale
-              </div>
-            )}
+
           </Link>
 
           {/* Wishlist action button */}
@@ -308,21 +293,7 @@ export default function ProductCard({ product, onSelectForRFQ }: ProductCardProp
 
           {/* Star Rating Row */}
           <div className="flex items-center justify-between mt-1">
-            <Link
-              href={`/products/${product.slug}#reviews`}
-              className="inline-flex items-center gap-1 group/stars hover:opacity-80 transition select-none"
-              title={reviewCount ? `Read ${reviewCount} customer reviews for ${product.title}` : `Read reviews for ${product.title}`}
-            >
-              <div className="flex text-amber-400 text-xs" aria-hidden="true">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className={`w-3 h-3 ${i < Math.round(averageRating || 5) ? 'fill-current' : ''}`} />
-                ))}
-              </div>
-              <span className="text-[11px] font-bold text-stone-700 font-mono">{(averageRating || 4.8).toFixed(1)}</span>
-              <span className="text-[10px] text-stone-600 group-hover/stars:text-[#3b6d11]">
-                ({reviewCount || 12})
-              </span>
-            </Link>
+            <Link href={`/products/${product.slug}#reviews`} className="text-xs text-emerald-800">Read reviews</Link>
 
             <Link
               href={`/products/${product.slug}#reviews`}
@@ -369,16 +340,7 @@ export default function ProductCard({ product, onSelectForRFQ }: ProductCardProp
                   <span className="text-base sm:text-lg font-black text-emerald-900 font-mono tracking-tight">
                     ₹{displayPrice.toLocaleString('en-IN')}
                   </span>
-                  {isHeroSale && originalMrp > displayPrice && (
-                    <>
-                      <span className="text-[10px] text-stone-500 line-through font-mono">
-                        ₹{originalMrp.toLocaleString('en-IN')}
-                      </span>
-                      <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1 py-0.2 rounded border border-emerald-200 select-none">
-                        15% off
-                      </span>
-                    </>
-                  )}
+
                   <span className="text-[10px] text-stone-600 font-normal">
                     / {priceUnit}
                   </span>

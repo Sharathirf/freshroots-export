@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     }
 
     const rows = await query(
-      `SELECT pr.*, p.title as product_title, p.slug as product_slug 
+      `SELECT pr.id, pr.product_id, pr.customer_name, pr.rating, pr.title, pr.comment, pr.created_at, p.title as product_title, p.slug as product_slug
        FROM product_reviews pr
        JOIN products p ON pr.product_id = p.id
        ${whereClause}
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     // Calculate rating metrics
     const totalCount = rows.length;
     const ratingSum = rows.reduce((acc: number, r: any) => acc + Number(r.rating || 0), 0);
-    const averageRating = totalCount > 0 ? parseFloat((ratingSum / totalCount).toFixed(1)) : 5.0;
+    const averageRating = totalCount > 0 ? parseFloat((ratingSum / totalCount).toFixed(1)) : 0;
 
     const breakdown: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
     rows.forEach((r: any) => {
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
       `INSERT INTO product_reviews (
         product_id, customer_name, customer_phone, customer_email,
         rating, title, comment, is_verified_buyer, is_approved, created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, TRUE, NOW(), NOW())
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE, TRUE, NOW(), NOW())
       RETURNING *`,
       [product_id, name, cleanPhone, cleanEmail, starRating, cleanTitle, cleanComment]
     );

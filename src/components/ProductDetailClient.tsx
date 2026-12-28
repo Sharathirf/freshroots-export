@@ -25,7 +25,6 @@ import {
   Award,
   AlertCircle,
   Heart,
-  Star,
   MessageCircle,
   Share2,
   Clock
@@ -229,12 +228,9 @@ export default function ProductDetailClient({
 
   // Active retail price based on variant selection or product base price
   const price = selectedVariant ? selectedVariant.price : Number(product.retail_price_inr);
-  const originalMrp = Math.round(price / 0.85); // Authentic 15% discount
   const isOutOfStock = (product.available_stock || 0) <= 0;
 
   // Wholesale pricing tier calculations
-  const wholesaleBenchmark = Number(product.wholesale_benchmark_price_inr || price * 0.7);
-  const wholesaleSavingsPct = Math.round(((price - wholesaleBenchmark) / price) * 100);
 
   // Available stock display
   const stockQty = product.available_stock || 0;
@@ -326,18 +322,18 @@ export default function ProductDetailClient({
   );
 
   const whatsappBuyUrl = (() => {
-    if (!product) return 'https://wa.me/919481318919';
+    if (!product) return 'https://wa.me/919008462568';
     const variantText = selectedVariant ? ` (${selectedVariant.packSize})` : '';
     const totalFormatted = (price * retailQty).toLocaleString('en-IN');
     const message = `Hello FreshRoots Export, I would like to order *${product.title}*${variantText} - Quantity: ${retailQty} for ₹${totalFormatted}. Please confirm delivery to my location and UPI payment options.`;
-    return `https://wa.me/919481318919?text=${encodeURIComponent(message)}`;
+    return `https://wa.me/919008462568?text=${encodeURIComponent(message)}`;
   })();
 
   const handleShareProduct = async () => {
     if (!product) return;
     const shareUrl = typeof window !== 'undefined' ? window.location.href : `https://freshrootsexport.com/products/${product.slug}`;
     const shareTitle = `${product.title} - FreshRoots Export`;
-    const shareText = `Direct-from-farm ${product.title} graded at Mandya/Tiptur farm hub: ₹${price.toLocaleString('en-IN')} with free delivery pan-India.`;
+    const shareText = `Direct-from-farm ${product.title} graded at Mandya/Tiptur farm hub: ₹${price.toLocaleString('en-IN')} with free courier to serviceable PIN codes.`;
 
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
@@ -428,7 +424,7 @@ export default function ProductDetailClient({
             <div className="grid grid-cols-3 gap-2 text-center text-[11px] text-stone-600">
               <div className="p-2.5 rounded-xl bg-white border border-stone-200 shadow-2xs">
                 <Truck className="w-4 h-4 text-emerald-700 mx-auto mb-1" />
-                <span className="font-semibold block text-stone-800">100% Free Delivery</span>
+                <span className="font-semibold block text-stone-800">Free courier to serviceable PIN codes</span>
                 <span>Direct farm dispatch</span>
               </div>
               <div className="p-2.5 rounded-xl bg-white border border-stone-200 shadow-2xs">
@@ -485,28 +481,12 @@ export default function ProductDetailClient({
 
               {/* Review & Rating summary */}
               <div className="flex items-center gap-3 text-xs">
-                <div className="flex items-center gap-1 text-amber-500">
-                  {[...Array(5)].map((_, i) => (
-                    <Star
-                      key={i}
-                      className={`w-4 h-4 ${
-                        i < Math.round(Number(product.average_rating || 5))
-                          ? 'fill-current'
-                          : 'text-stone-300'
-                      }`}
-                    />
-                  ))}
-                  <span className="font-bold text-stone-900 ml-1">
-                    {Number(product.average_rating || 5.0).toFixed(1)}
-                  </span>
-                </div>
-                <span className="text-stone-300">&bull;</span>
                 <button
                   type="button"
                   onClick={() => setActiveTab('reviews')}
                   className="text-emerald-700 hover:text-emerald-900 font-semibold underline decoration-dotted underline-offset-2"
                 >
-                  {product.review_count || 12} Verified Farm Reviews
+                  Read customer reviews
                 </button>
                 <span className="text-stone-300">&bull;</span>
                 <span className="text-stone-500">
@@ -558,17 +538,11 @@ export default function ProductDetailClient({
                   <span className="text-3xl sm:text-4xl font-black text-stone-900 font-mono tracking-tight">
                     ₹{price.toLocaleString('en-IN')}
                   </span>
-                  <span className="text-sm text-stone-400 line-through font-mono">
-                    ₹{originalMrp.toLocaleString('en-IN')}
-                  </span>
-                  <span className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                    15% OFF
-                  </span>
                   <span className="text-xs text-stone-500">
                     / {selectedVariant ? selectedVariant.packSize : product.unit_of_measure}
                   </span>
-                  <div className="w-full text-xs text-stone-500 font-medium mt-1">
-                    Inclusive of all taxes &bull; <strong className="text-emerald-700">100% Free Doorstep Delivery</strong> across Karnataka
+                  <div data-testid="delivery-promise" className="w-full text-xs text-stone-500 font-medium mt-1">
+                    Inclusive of all taxes. Retail packs: free courier to serviceable PIN codes across India. Enter your PIN code for an estimate. Bulk lots: freight at actuals, confirmed in the quotation before payment.
                   </div>
                 </div>
 
@@ -737,7 +711,7 @@ export default function ProductDetailClient({
                     className="w-full py-3.5 px-6 rounded-2xl bg-white border-2 border-[#3b6d11] text-[#3b6d11] hover:bg-[#3b6d11]/5 font-bold text-sm shadow-sm transition flex items-center justify-center gap-2 group active:scale-[0.98]"
                   >
                     <ShoppingBag className="w-4 h-4 text-[#3b6d11]" />
-                    <span>Add to Cart (Free Delivery)</span>
+                    <span>Add to Cart</span>
                   </button>
 
                   <button
@@ -789,21 +763,7 @@ export default function ProductDetailClient({
                       Commercial Farm Lot Procurement
                     </h3>
                   </div>
-                  <div className="text-right">
-                    <span className="text-xs text-stone-300 block">Indicative Rate:</span>
-                    <span className="text-2xl font-black font-mono text-lime-300">
-                      ~₹{wholesaleBenchmark.toLocaleString('en-IN')}
-                    </span>
-                    {wholesaleSavingsPct > 0 ? (
-                      <span className="text-[10px] text-emerald-300 block">
-                        Save ~{wholesaleSavingsPct}% vs retail
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-emerald-300 block">
-                        Direct APMC Mandi Spot Rate
-                      </span>
-                    )}
-                  </div>
+                  <div data-testid="bulk-price-panel" className="text-right font-bold text-lime-300">Request Current Bulk Price</div>
                 </div>
 
                 <div className="text-xs text-stone-300 space-y-2 leading-relaxed bg-black/20 p-4 rounded-2xl border border-white/10">
@@ -843,7 +803,7 @@ export default function ProductDetailClient({
               { id: 'specifications', label: 'Technical Specifications' },
               { id: 'quality', label: 'Quality & Sorting' },
               { id: 'delivery', label: 'Delivery & Packaging' },
-              { id: 'reviews', label: `Customer Reviews (${product.review_count || 12})` },
+              { id: 'reviews', label: 'Customer Reviews' },
               { id: 'faq', label: 'Frequently Asked Questions' }
             ].map((tab) => (
               <button
@@ -1020,7 +980,7 @@ export default function ProductDetailClient({
             <div className="bg-white p-6 sm:p-8 rounded-3xl border border-stone-200/90 shadow-sm space-y-4 text-xs text-stone-700 leading-relaxed">
               <h3 className="text-lg font-bold text-stone-900">Packaging &amp; Doorstep Logistics</h3>
               <p>
-                We provide <strong>100% Free Doorstep Delivery</strong> across Bengaluru and Karnataka for all retail bag orders. Bulk consignments are dispatched via our dedicated fleet of regional trucks.
+                Retail packs: free courier to serviceable PIN codes across India. Enter your PIN code for a delivery estimate. Bulk lots: freight at actuals, confirmed in the quotation before payment.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                 <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 space-y-1">
@@ -1160,7 +1120,7 @@ export default function ProductDetailClient({
                   )}
                 </div>
                 <span className="text-[10px] font-extrabold text-emerald-700 leading-none">
-                  Free Doorstep Delivery
+                  Free courier to serviceable PIN codes
                 </span>
               </div>
 

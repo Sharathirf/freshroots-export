@@ -13,21 +13,11 @@ export async function verifyTurnstile(token: unknown, _request?: Request) {
     await loadIntegrationSettings();
   } catch {}
 
-  const secret = process.env.TURNSTILE_SECRET_KEY || '0x4AAAAAAFtrKfbo8pgeU0omO3pIGmz8jr0';
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '0x4AAAAAAFqyZErjw9I3tdHV';
-
-  // If Turnstile is not configured, fail-open to never block real customer inquiries
-  if (!secret || !siteKey) {
-    return { configured: false, valid: true };
-  }
-
-  // Allow graceful fallback bypass if Turnstile widget errored or was blocked by client environment
-  if (token === 'turnstile-fallback-bypass') {
-    return { configured: true, valid: true };
-  }
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  if (!secret) return { configured: false, valid: false };
 
   // Token must be a non-empty string within Cloudflare Turnstile token bounds
-  if (typeof token !== 'string' || token.trim().length === 0 || token.length > 2048) {
+  if (typeof token !== 'string' || token === 'turnstile-fallback-bypass' || token.trim().length === 0 || token.length > 2048) {
     return { configured: true, valid: false };
   }
 
@@ -47,7 +37,7 @@ export async function verifyTurnstile(token: unknown, _request?: Request) {
 
     if (!response.ok) {
       console.warn('Cloudflare Turnstile siteverify returned non-200 HTTP status:', response.status);
-      return { configured: true, valid: true };
+      return { configured: true, valid: false };
     }
 
     const result = (await response.json()) as SiteverifyResult;
@@ -59,16 +49,10 @@ export async function verifyTurnstile(token: unknown, _request?: Request) {
     const errorCodes = result['error-codes'] || [];
     console.warn('Cloudflare Turnstile siteverify returned failed status:', errorCodes);
 
-    // Fail-open for environment hostname mismatches (e.g. preview deployments, localhost),
-    // timeouts, duplicate submissions, or provider misconfigurations so real commercial RFQs are never dropped
-    console.warn('Permitting wholesale RFQ submission despite provider code:', errorCodes);
-    return {
-      configured: true,
-      valid: true,
-      warning: errorCodes.join(', ') || 'turnstile_check_flagged',
-    };
+    return { configured: true, valid: false };
+
   } catch (err) {
     console.warn('Cloudflare Turnstile siteverify error or timeout:', err);
-    return { configured: true, valid: true };
+    return { configured: true, valid: false };
   }
 }

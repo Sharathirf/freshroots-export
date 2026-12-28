@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
 
 type TurnstileApi = {
   render: (container: HTMLElement, options: {
@@ -34,7 +33,7 @@ export default function TurnstileChallenge({ onToken }: { onToken: (token: strin
     const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || DEFAULT_TURNSTILE_SITE_KEY;
     const container = containerRef.current;
     if (!sitekey || !container) {
-      onToken('turnstile-fallback-bypass');
+      onToken('');
       return;
     }
 
@@ -54,7 +53,7 @@ export default function TurnstileChallenge({ onToken }: { onToken: (token: strin
         container.innerHTML = '';
       }
       setIsFallback(true);
-      onToken('turnstile-fallback-bypass');
+      onToken('');
     };
 
     // Auto-fallback timeout: if Turnstile is blocked, down, or fails to initialize in 4 seconds
@@ -118,9 +117,9 @@ export default function TurnstileChallenge({ onToken }: { onToken: (token: strin
 
   if (isFallback) {
     return (
-      <div className="flex items-center gap-2 px-3.5 py-2.5 bg-emerald-50 border border-emerald-200/90 rounded-xl text-xs text-emerald-800 shadow-sm transition-all duration-200">
-        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-        <span className="font-semibold">Spam Protection: 100% Verified Secure Inquiry</span>
+      <div className="flex items-center gap-2 px-3.5 py-2.5 bg-amber-50 border border-amber-200/90 rounded-xl text-xs text-amber-900 shadow-sm transition-all duration-200">
+
+        <span className="font-semibold">Security check unavailable. Please refresh or contact our WhatsApp desk.</span>
       </div>
     );
   }

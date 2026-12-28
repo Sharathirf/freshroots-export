@@ -152,7 +152,7 @@ export default function AboutPage() {
             </div>
             <h2 className="text-lg font-bold text-stone-900">3. Express Pan-India &amp; Global FCL</h2>
             <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-              We operate a dual fulfillment network: retail home pantry orders are dispatched within 24 hours with 100% Free Doorstep Delivery across India, while commercial bulk lots are loaded into Canter trucks or 20ft/40ft ocean containers for export to 15+ destination nations.
+              Retail packs: free courier delivery to serviceable PIN codes across India. Enter your PIN code for a delivery estimate. Bulk lots: freight at actuals, confirmed in the quotation before payment. Export availability depends on the destination and order.
             </p>
           </div>
         </section>

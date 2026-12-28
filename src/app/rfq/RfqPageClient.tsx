@@ -16,7 +16,7 @@ import {
   VolumeOption
 } from '@/lib/bulk-items';
 import { EXPORT_COUNTRIES } from '@/lib/export-countries';
-import TurnstileChallenge, { turnstileEnabled } from '@/components/TurnstileChallenge';
+import TurnstileChallenge from '@/components/TurnstileChallenge';
 import { track } from '@/lib/analytics';
 
 const COUNTRY_DIALING_CODES: Record<string, string> = {
@@ -198,7 +198,7 @@ export default function RfqPageClient({ products, initialProductSku, source = 'r
     const pinMatch = deliveryLocation.match(/\b\d{6}\b/);
     const extractedPincode = pinMatch ? pinMatch[0] : null;
 
-    const effectiveToken = turnstileToken || (turnstileEnabled ? 'turnstile-fallback-bypass' : '');
+    const effectiveToken = turnstileToken;
 
     const cleanNumber = contactPhone.trim();
     const cleanCode = phoneCountryCode.trim().replace(/^\+/, '');
@@ -294,6 +294,7 @@ export default function RfqPageClient({ products, initialProductSku, source = 'r
               Select Bulk Order Item <span className="text-amber-600">*</span>
             </label>
             <select
+              aria-label="Select Bulk Order Item"
               value={productId}
               onChange={(e) => handleProductChange(e.target.value)}
               className="w-full bg-white border border-stone-300 rounded-xl px-3.5 py-3 text-stone-900 font-semibold text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none transition shadow-sm"
@@ -314,6 +315,7 @@ export default function RfqPageClient({ products, initialProductSku, source = 'r
             </label>
             <div className="space-y-2">
               <select
+                aria-label="Order Volume / Required Quantity"
                 value={requestedVolume}
                 onChange={(e) => setRequestedVolume(e.target.value)}
                 className="w-full bg-white border border-stone-300 rounded-xl px-3.5 py-3 text-stone-900 font-semibold text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none transition shadow-sm"
@@ -493,6 +495,7 @@ export default function RfqPageClient({ products, initialProductSku, source = 'r
                           Destination Export Country / Discharge Port
                         </label>
                         <select
+                          aria-label="Destination Export Country / Discharge Port"
                           value={destinationCountry}
                           onChange={(e) => {
                             const country = e.target.value;
@@ -517,6 +520,7 @@ export default function RfqPageClient({ products, initialProductSku, source = 'r
                           Preferred Incoterm / Pricing Basis
                         </label>
                         <select
+                          aria-label="Preferred Incoterm / Pricing Basis"
                           value={incoterm}
                           onChange={(e) => setIncoterm(e.target.value)}
                           className="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-stone-900 text-xs font-semibold focus:ring-2 focus:ring-amber-500 focus:outline-none transition shadow-sm"
@@ -549,7 +553,7 @@ export default function RfqPageClient({ products, initialProductSku, source = 'r
               <span>{isSubmitting ? 'Submitting Quotation Request…' : tradeDirection === 'sell' ? 'Send my offer →' : 'Request a quote →'}</span>
             </button>
 
-            <p className="text-xs text-stone-600 text-center">{tradeDirection === 'sell' ? 'We will contact you to discuss your offer and pickup.' : 'We will contact you to discuss availability, pricing and delivery.'}</p>
+            <p data-testid="quote-response-time" className="text-xs text-stone-600 text-center">{tradeDirection === 'sell' ? 'We will contact you to discuss your offer and pickup.' : 'We will contact you to discuss availability, pricing and delivery.'}</p>
           </div>
         </form>
       </div>
