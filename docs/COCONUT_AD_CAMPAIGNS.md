@@ -1,10 +1,20 @@
 # Mature coconut campaign brief
 
-Status: draft; no campaigns launched by this document. Launch only after the landing page is deployed, account access and tracking are verified, and billing is ready.
+This is a campaign brief, not a live account report. Check campaign, ad-set and ad statuses directly in the ad platforms before changing them.
 
 ## Objective and budget
 
-Generate qualified enquiries from buyers who want to purchase mature coconuts and from growers or suppliers offering to sell. Keep the two intent groups separate in reports and ads. The requested combined budget is ₹1,000 per day for an initial 14-day test; proposed starting allocation is ₹500 per platform per day. Review any existing active campaigns and their spend before setting new budgets. Platform average daily budgets can exceed the nominal amount on individual days, and an existing campaign could add spend. Do not represent the proposed split as an enforceable combined daily cap until account-level controls and billing are checked. Do not add payment funds without the account owner's action.
+Generate qualified enquiries from buyers who want to purchase mature coconuts and from growers or suppliers offering to sell. Keep the two intent groups separate in reports and ads. The owner revised the planned budget to ₹100 per day each for Google and Meta. These are platform average daily budgets, not an enforceable combined daily cap. Meta's editor reports that its ₹100 budget can spend up to ₹175 on an individual day. Review other campaigns and actual charges before making changes. Do not add payment funds without the account owner's action.
+
+## Direct account access
+
+The ad campaigns belong to the platform accounts and can be managed without Supermetrics. These links are direct; the owner must be signed into the appropriate account.
+
+- [Google Ads coconut campaign](https://ads.google.com/aw/campaigns?campaignId=24682031224&ocid=8639723906): buyer and supplier search ad groups, Karnataka presence targeting. Google Ads customer ID: `1070430278`.
+- [Meta coconut campaign](https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=1395205630786001&campaign_ids=120256158842710667): buyer and supplier click-to-WhatsApp ad sets, Karnataka targeting. Meta ad account ID: `1395205630786001`; Facebook Page: `Freshrootsexport` (`1498738476647292`). The destination is the WhatsApp Business account connected to the Page; verify the number before launch.
+- A separate Google campaign named `Campaign #1` was paused to keep its ₹12/day budget from adding to the owner's ₹100 Google allocation. It can be resumed in Google Ads if the owner changes the budget plan.
+
+The campaigns and their settings can change at any time. Budgets and statuses in this brief are not live. Verify Google conversion tracking, Meta WhatsApp connection and review status within the platforms. Do not enable ads merely because a campaign is enabled.
 
 ## Destinations
 

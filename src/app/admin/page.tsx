@@ -55,6 +55,7 @@ import CrmSupportCallModal from '@/components/admin/CrmSupportCallModal';
 import CrmComplaintModal from '@/components/admin/CrmComplaintModal';
 import AdminOrderUpdateModal from '@/components/admin/AdminOrderUpdateModal';
 import SiteVisitorCounter from '@/components/SiteVisitorCounter';
+import CampaignDashboard from '@/components/admin/CampaignDashboard';
 import { Customer } from '@/types';
 
 function getIntegrationIcon(id: string) {
@@ -251,7 +252,7 @@ export default function AdminPage() {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get('tab');
       const setupParam = params.get('setup');
-      if (tabParam && ['products', 'rfqs', 'orders', 'crm', 'repeat', 'shipments', 'inventory', 'reviews', 'pnl', 'analytics', 'integrations'].includes(tabParam)) {
+      if (tabParam && ['products', 'rfqs', 'orders', 'crm', 'repeat', 'shipments', 'inventory', 'reviews', 'pnl', 'analytics', 'integrations', 'campaigns'].includes(tabParam)) {
         setActiveTab(tabParam as any);
       }
       if (setupParam) {
@@ -322,7 +323,7 @@ export default function AdminPage() {
   };
 
   const [activeTab, setActiveTab] = useState<
-    'products' | 'rfqs' | 'orders' | 'crm' | 'repeat' | 'shipments' | 'inventory' | 'reviews' | 'pnl' | 'analytics' | 'integrations'
+    'products' | 'rfqs' | 'orders' | 'crm' | 'repeat' | 'shipments' | 'inventory' | 'reviews' | 'pnl' | 'analytics' | 'integrations' | 'campaigns'
   >('products');
 
   // CRM Modals and Actions State
@@ -1018,6 +1019,7 @@ export default function AdminPage() {
             { id: 'reviews', label: 'Buyer Ratings & Reviews', count: allReviews.length },
             { id: 'pnl', label: 'Commercial Unit Economics & P&L', count: null },
             { id: 'analytics', label: 'Portal Visitor Analytics', count: null },
+            { id: 'campaigns', label: 'Coconut Campaigns', count: null },
             { id: 'integrations', label: 'Service Integrations', count: integrationStatuses.filter((item) => item.configured).length }
           ].map((tab) => (
             <button
@@ -2124,6 +2126,8 @@ export default function AdminPage() {
             </div>
           </div>
         )}
+
+        {activeTab === 'campaigns' && <CampaignDashboard />}
 
         {/* B2B OPERATIONS MODALS */}
         <B2bRfqDetailModal
