@@ -17,6 +17,7 @@ test('buyer and supplier enquiries retain their purpose and do not invent a post
   });
   await page.goto('/wholesale/mature-coconuts?utm_source=google&utm_medium=cpc&utm_campaign=coconut_buy');
   await expect(page.getByRole('heading', { name: 'Mature coconuts: buy or sell in bulk' })).toBeVisible();
+  await expect(page.locator('h1')).toHaveCount(1);
   const form = page.locator('form').filter({ has: page.locator('#rfq-name') });
   await expect(form.locator('select').first().locator('option:checked')).toHaveText('Mature coconuts');
   await expect(form.locator('select').first().locator('option')).toHaveCount(1);
@@ -37,10 +38,12 @@ test('buyer and supplier enquiries retain their purpose and do not invent a post
   await supplier.locator('input[placeholder*="Bengaluru"]').fill('Mandya');
   await supplier.locator('#rfq-name').fill('Test grower');
   await supplier.getByLabel('WhatsApp Mobile Number').fill('9876543210');
+  await page.evaluate(() => { (window as any).gtag = (type: string, name: string) => { if (type === 'event') (window as any).recordGoogleEvent(name); }; });
   await supplier.getByRole('button', { name: 'Send my offer' }).click();
   await expect(page.getByText('Your supplier offer was received')).toBeVisible();
   expect(requests[1]).toMatchObject({ inquiry_type: 'supplier_offer', destination_city: 'Mandya', destination_pincode: null });
   await expect.poll(() => events.filter(e => e === 'supplier_offer_submitted').length).toBe(1);
+  expect(googleEvents.filter(e => e === 'generate_lead')).toHaveLength(2);
 });
 
 test('WhatsApp buttons navigate in the same tab with the correct intent', async ({ page }) => {

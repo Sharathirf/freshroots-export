@@ -263,9 +263,15 @@ export default function RfqPageClient({ products, initialProductSku, source = 'r
             <Building2 className="w-4 h-4" />
             <span>B2B Commercial Procurement Desk</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight">
-            {tradeDirection === 'sell' ? 'Offer coconuts for sale' : 'Request a wholesale quote'}
-          </h1>
+          {showTradeDirection ? (
+            <h2 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight">
+              {tradeDirection === 'sell' ? 'Offer coconuts for sale' : 'Request a wholesale quote'}
+            </h2>
+          ) : (
+            <h1 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight">
+              {tradeDirection === 'sell' ? 'Offer coconuts for sale' : 'Request a wholesale quote'}
+            </h1>
+          )}
           <p className="text-stone-600 text-xs sm:text-sm mt-1.5 leading-relaxed">
             {tradeDirection === 'sell' ? 'Tell us what you have available and where it is located. Our team will contact you to discuss your offer.' : 'Tell us what you need and our team will contact you to discuss availability, pricing and delivery.'}
           </p>

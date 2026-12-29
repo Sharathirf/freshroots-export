@@ -110,9 +110,9 @@ export function track(event: string, properties: AnalyticsProperties = {}) {
           currency: 'INR',
           value: properties.value || properties.amount,
         });
-      } else if (event === 'rfq_submitted') {
+      } else if (event === 'rfq_submitted' || event === 'supplier_offer_submitted') {
         win.gtag('event', 'generate_lead', {
-          event_category: 'B2B Wholesale Procurement RFQ',
+          event_category: event === 'supplier_offer_submitted' ? 'Coconut Supplier Offer' : 'B2B Wholesale Procurement RFQ',
           event_label: properties.product || properties.category
         });
       } else if (event === 'cart_viewed') {
