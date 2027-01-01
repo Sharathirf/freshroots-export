@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { handlePilotReply, newPilotLead } from '../lib/whatsapp-pilot';
+
+let lead = newPilotLead();
+let result = handlePilotReply(lead, 'buy and sell');
+assert.equal(result.lead.step, 'intent');
+result = handlePilotReply(lead, 'buy'); lead = result.lead;
+assert.equal(lead.intent, 'buyer');
+result = handlePilotReply(lead, 'mature coconuts'); lead = result.lead;
+result = handlePilotReply(lead, '0 bags');
+assert.equal(result.lead.step, 'quantity');
+result = handlePilotReply(lead, '20 bags'); lead = result.lead;
+assert.equal(lead.quantity, 20);
+assert.equal(lead.unit, 'bags');
+result = handlePilotReply(lead, 'Mandya'); lead = result.lead;
+assert.equal(lead.step, 'complete');
+assert.equal(lead.location, 'Mandya');
+assert.equal(handlePilotReply(newPilotLead(), 'sell').lead.intent, 'supplier');
+assert.equal(handlePilotReply(newPilotLead(), 'human').lead.step, 'intent');
+console.log('WhatsApp pilot conversation checks passed');
