@@ -11,7 +11,6 @@ const EnquiryModal = dynamic(() => import('@/components/EnquiryModal'));
 import Footer from '@/components/Footer';
 import ActiveOrderBanner from '@/components/ActiveOrderBanner';
 import GlobalExportCorridors from '@/components/GlobalExportCorridors';
-import FarmerTestimonials from '@/components/FarmerTestimonials';
 const CertificateViewerModal = dynamic(() => import('@/components/CertificateViewerModal'));
 import { useAuth } from '@/context/AuthContext';
 import { Product } from '@/types';
@@ -522,7 +521,7 @@ export default function HomePage() {
         </section>
 
         {/* 4.8 Product-Specific Customer & Grower Reviews */}
-        <FarmerTestimonials />
+
 
         {/* 5. Minimal, Reassuring Trust Strip */}
         <section className="bg-stone-100/80 border-y border-stone-200 py-6 sm:py-8">

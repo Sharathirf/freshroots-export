@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, ArrowRight, ShieldCheck, CheckCircle2, Phone } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import TurnstileChallenge, { turnstileEnabled } from '@/components/TurnstileChallenge';
+import TurnstileChallenge from '@/components/TurnstileChallenge';
 import { track } from '@/lib/analytics';
 
 interface EnquiryModalProps {
@@ -100,7 +100,7 @@ export default function EnquiryModal({ isOpen, onClose, defaultProduceTitle }: E
 
     // If ALREADY logged in, no OTP required! Submit enquiry immediately
     if (isLoggedIn) {
-      const effectiveToken = turnstileToken || (turnstileEnabled ? 'turnstile-fallback-bypass' : '');
+      const effectiveToken = turnstileToken;
       await submitEnquiryRecord(cleanPhone.slice(-10), name.trim(), email.trim(), query.trim(), effectiveToken);
       return;
     }
@@ -143,7 +143,7 @@ export default function EnquiryModal({ isOpen, onClose, defaultProduceTitle }: E
     }
 
     // 3. Submit enquiry
-    const effectiveToken = turnstileToken || (turnstileEnabled ? 'turnstile-fallback-bypass' : '');
+    const effectiveToken = turnstileToken;
     await submitEnquiryRecord(cleanPhone, customerName, customerEmail, query.trim(), effectiveToken);
   };
 

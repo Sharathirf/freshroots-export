@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Product } from '@/types';
 import { Building2, CheckCircle2, ShieldCheck, Clock, ArrowRight, Phone } from 'lucide-react';
 import { getBulkOrderDisplayName } from '@/lib/bulk-items';
-import TurnstileChallenge, { turnstileEnabled } from '@/components/TurnstileChallenge';
+import TurnstileChallenge from '@/components/TurnstileChallenge';
 import { track } from '@/lib/analytics';
 
 interface BulkInquiryFormProps {
@@ -129,7 +129,7 @@ export default function BulkInquiryForm({ product, onSuccess }: BulkInquiryFormP
       }
     }
 
-    const effectiveToken = turnstileToken || (turnstileEnabled ? 'turnstile-fallback-bypass' : '');
+    const effectiveToken = turnstileToken;
 
     setIsSubmitting(true);
     setErrorMsg(null);

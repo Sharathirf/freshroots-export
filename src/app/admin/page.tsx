@@ -2060,7 +2060,7 @@ export default function AdminPage() {
                               </div>
                             )}
                             <span className="inline-block mt-1 bg-emerald-50 text-emerald-800 border border-emerald-200 text-[9px] px-1.5 py-0.5 rounded font-extrabold uppercase">
-                              Verified Buyer
+                              Purchase not verified
                             </span>
                           </td>
                           <td className="p-4 whitespace-nowrap">

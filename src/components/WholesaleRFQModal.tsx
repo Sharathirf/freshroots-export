@@ -11,7 +11,7 @@ import {
   BULK_ORDER_ITEMS
 } from '@/lib/bulk-items';
 import { EXPORT_COUNTRIES } from '@/lib/export-countries';
-import TurnstileChallenge, { turnstileEnabled } from '@/components/TurnstileChallenge';
+import TurnstileChallenge from '@/components/TurnstileChallenge';
 import { track } from '@/lib/analytics';
 
 const COUNTRY_DIALING_CODES: Record<string, string> = {
@@ -209,7 +209,7 @@ export default function WholesaleRFQModal({
     const pinMatch = deliveryLocation.match(/\b\d{6}\b/);
     const extractedPincode = pinMatch ? pinMatch[0] : null;
 
-    const effectiveToken = turnstileToken || (turnstileEnabled ? 'turnstile-fallback-bypass' : '');
+    const effectiveToken = turnstileToken;
 
     const cleanNumber = contactPhone.trim();
     const cleanCode = phoneCountryCode.trim().replace(/^\+/, '');

@@ -82,9 +82,9 @@ export async function POST(request: NextRequest) {
     }
 
     const turnstile = await verifyTurnstile(turnstileToken, request);
-    if (!turnstile.valid && (!contact_phone || contact_phone.replace(/\D/g, '').length < 8)) {
+    if (!turnstile.valid) {
       return NextResponse.json(
-        { success: false, error: 'Please complete the security check and try again.' },
+        { success: false, error: 'Security check unavailable or incomplete. Please try again or contact our WhatsApp desk.' },
         { status: 400 }
       );
     }

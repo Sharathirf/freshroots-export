@@ -99,3 +99,7 @@ Navigate to `/admin` to access the commercial desk:
 * **Retail Orders Tab**: Manage pick-and-pack workflow and 3PL dispatch tracking.
 * **Inventory Batches Tab**: Log incoming truckloads from Tiptur APMC and record sorting inspection write-offs.
 * **Commercial P&L Tab**: View live contribution margin (CM1) economics for retail mesh bags and bulk metric ton consignments.
+
+## Daily QA and reporting
+
+A separate safety-focused Playwright suite and daily email workflow live in `tests/daily` and `.github/workflows/daily-playwright-report.yml`. Setup, limitations, privacy controls, schedule and GitHub secrets are documented in [docs/daily-report-setup.md](docs/daily-report-setup.md); the implemented and blocked scenarios are in [docs/test-cases.md](docs/test-cases.md).

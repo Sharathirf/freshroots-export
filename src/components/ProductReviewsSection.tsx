@@ -13,7 +13,7 @@ export default function ProductReviewsSection({ product }: ProductReviewsSection
   const { customer } = useAuth();
 
   const [reviews, setReviews] = useState<ProductReview[]>([]);
-  const [averageRating, setAverageRating] = useState<number>(5.0);
+  const [averageRating, setAverageRating] = useState<number>(0);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [breakdown, setBreakdown] = useState<Record<number, number>>({ 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 });
   const [isLoading, setIsLoading] = useState(true);
@@ -40,7 +40,7 @@ export default function ProductReviewsSection({ product }: ProductReviewsSection
       if (data.success) {
         setReviews(data.reviews || []);
         setTotalCount(data.count || 0);
-        setAverageRating(data.average_rating || 5.0);
+        setAverageRating(data.average_rating ?? 0);
         setBreakdown(data.rating_breakdown || { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 });
       }
     } catch (err) {
@@ -91,7 +91,7 @@ export default function ProductReviewsSection({ product }: ProductReviewsSection
 
       const data = await res.json();
       if (data.success) {
-        setSuccessMsg('Thank you! Your verified farm review has been posted.');
+        setSuccessMsg('Thank you! Your farm review has been posted.');
         setReviewTitle('');
         setReviewComment('');
         await loadReviews();
@@ -133,13 +133,13 @@ export default function ProductReviewsSection({ product }: ProductReviewsSection
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold uppercase tracking-wider mb-2">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Verified Product Reviews</span>
+            <span>Product Reviews</span>
           </div>
           <h3 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight">
             Customer Reviews for {product.title} ({totalCount})
           </h3>
           <p className="text-xs text-stone-500 mt-1">
-            Ratings and feedback submitted by verified buyers exclusively for this commodity
+            Ratings and feedback submitted for this commodity
           </p>
         </div>
 
@@ -158,7 +158,7 @@ export default function ProductReviewsSection({ product }: ProductReviewsSection
         {/* Big Average Score */}
         <div className="text-center md:border-r md:border-stone-100 md:pr-6">
           <div className="text-5xl font-black text-stone-900 tracking-tight font-mono">
-            {averageRating}
+            {totalCount ? averageRating : 'No ratings yet'}
           </div>
           <div className="flex items-center justify-center gap-1 my-2">
             {[1, 2, 3, 4, 5].map((s) => (
@@ -203,7 +203,7 @@ export default function ProductReviewsSection({ product }: ProductReviewsSection
       {/* Reviews List */}
       <div className="pt-6">
         {isLoading ? (
-          <div className="py-8 text-center text-xs text-stone-400">Loading verified buyer reviews...</div>
+          <div className="py-8 text-center text-xs text-stone-400">Loading customer reviews...</div>
         ) : reviews.length === 0 ? (
           <div className="py-10 text-center space-y-3">
             <MessageSquare className="w-8 h-8 text-stone-300 mx-auto" />
@@ -247,11 +247,6 @@ export default function ProductReviewsSection({ product }: ProductReviewsSection
                     {/* Author & Verification Badge */}
                     <div className="flex items-center gap-2 mt-1 text-xs text-stone-500">
                       <span className="font-bold text-stone-800">{rev.customer_name}</span>
-                      <span>•</span>
-                      <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        Verified Buyer
-                      </span>
                       <span>•</span>
                       <span>
                         {new Date(rev.created_at).toLocaleDateString('en-IN', {

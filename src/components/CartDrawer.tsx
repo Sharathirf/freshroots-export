@@ -763,7 +763,7 @@ export default function CartDrawer() {
               {step !== 'success' && (
                 <div className="flex items-center gap-1.5 text-xs text-amber-800 mt-0.5">
                   <Clock className="w-3.5 h-3.5" />
-                  <span>Harvest inventory reserved for: <strong>{formatTimer(timeLeft)}</strong></span>
+                  <span data-testid="reservation-expiry">Cart session: <strong>{formatTimer(timeLeft)}</strong></span>
                 </div>
               )}
             </div>
@@ -804,14 +804,14 @@ export default function CartDrawer() {
                       <div className="flex items-center justify-between font-bold">
                         <div className="flex items-center gap-1.5 text-emerald-800">
                           <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                          <span>100% FREE Doorstep Delivery Unlocked!</span>
+                          <span>Retail delivery to serviceable PIN codes</span>
                         </div>
                         <span className="font-mono text-emerald-900 bg-white border border-emerald-300 px-2 py-0.5 rounded text-[10px] uppercase font-bold">
                           FREE
                         </span>
                       </div>
                       <p className="text-[11px] text-emerald-700 leading-relaxed">
-                        Free doorstep delivery on all orders across India. No minimum order quantity required.
+                        Retail packs: free courier to serviceable PIN codes across India. Enter your PIN code for a delivery estimate. Bulk lots: freight at actuals, confirmed in the quotation before payment.
                       </p>
                     </div>
 
@@ -1841,7 +1841,7 @@ export default function CartDrawer() {
                   </span>
                   <span className="font-mono font-medium text-stone-800">
                     <span className="text-emerald-700 font-bold bg-emerald-100/70 border border-emerald-300 px-2 py-0.5 rounded text-[11px]">
-                      FREE (All Orders)
+                      FREE (eligible retail)
                     </span>
                   </span>
                 </div>

@@ -47,3 +47,8 @@ next-env.d.ts
 .vscode/
 .cursor/
 .neon
+
+# Daily QA reports may contain traces and customer data
+/qa-results/
+/allure-results/
+/allure-report/
