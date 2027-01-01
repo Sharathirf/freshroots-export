@@ -195,6 +195,7 @@ export async function POST(request: NextRequest) {
 
     // Sync B2B buyer into CRM customers & Google Master Sheet
     const syncedCustomer = isSupplierOffer ? null : await upsertCustomerRecord({
+      unverifiedContact: true,
       name,
       phone,
       email,

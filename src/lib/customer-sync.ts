@@ -4,6 +4,7 @@ import { normalizePhoneNumber } from './crm-constants';
 
 export interface CustomerSyncInput {
   userId?: string | null;
+  unverifiedContact?: boolean;
   name?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -71,7 +72,7 @@ export async function upsertCustomerRecord(
 
   // Link to `users.id` when available
   let linkedUserId = cleanStr(input.userId);
-  if (!linkedUserId) {
+  if (!linkedUserId && !input.unverifiedContact) {
     const userRows = await runQuery<{ id: string }>(
       `SELECT id FROM users WHERE phone = $1 LIMIT 1`,
       [cleanPhone]
@@ -85,6 +86,9 @@ export async function upsertCustomerRecord(
     `SELECT id, customer_type, name FROM customers WHERE phone = $1 AND merged_into IS NULL LIMIT 1`,
     [cleanPhone]
   );
+
+  // A phone number entered without authentication must not modify an existing profile.
+  if (existing.length > 0 && input.unverifiedContact) return null;
 
   if (existing.length > 0) {
     const current = existing[0];
