@@ -326,11 +326,11 @@ export default function ProductDetailClient({
   );
 
   const whatsappBuyUrl = (() => {
-    if (!product) return 'https://wa.me/919481318919';
+    if (!product) return 'https://wa.me/919008462568';
     const variantText = selectedVariant ? ` (${selectedVariant.packSize})` : '';
     const totalFormatted = (price * retailQty).toLocaleString('en-IN');
     const message = `Hello FreshRoots Export, I would like to order *${product.title}*${variantText} - Quantity: ${retailQty} for ₹${totalFormatted}. Please confirm delivery to my location and UPI payment options.`;
-    return `https://wa.me/919481318919?text=${encodeURIComponent(message)}`;
+    return `https://wa.me/919008462568?text=${encodeURIComponent(message)}`;
   })();
 
   const handleShareProduct = async () => {
