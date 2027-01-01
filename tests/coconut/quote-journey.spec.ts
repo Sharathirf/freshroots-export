@@ -16,7 +16,7 @@ test('buyer and supplier enquiries retain their purpose and do not invent a post
     await route.fulfill({ json: { success: true } });
   });
   await page.goto('/wholesale/mature-coconuts?utm_source=google&utm_medium=cpc&utm_campaign=coconut_buy');
-  await expect(page.getByRole('heading', { name: 'Mature coconuts: buy or sell in bulk' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Buy mature coconuts in bulk' })).toBeVisible();
   await expect(page.locator('h1')).toHaveCount(1);
   const form = page.locator('form').filter({ has: page.locator('#rfq-name') });
   await expect(form.locator('select').first().locator('option:checked')).toHaveText('Mature coconuts');
