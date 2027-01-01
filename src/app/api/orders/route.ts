@@ -5,6 +5,7 @@ import pool, { query } from '@/lib/db';
 import { findMatchingVariant } from '@/lib/variants';
 import { validateCoupon } from '@/lib/coupons';
 import { CATALOG_PRODUCTS } from '@/lib/catalog';
+import { normalizeIndianPhone } from '@/lib/phone';
 import { OrderItem } from '@/types';
 import { deliverTransactionalEmail, emailIsConfigured } from '@/lib/email';
 import { loadIntegrationSettings } from '@/lib/integration-settings';
@@ -49,6 +50,10 @@ export async function POST(request: NextRequest) {
         { success: false, error: 'Missing mandatory shipping information' },
         { status: 400 }
       );
+    }
+
+    if (typeof customer_phone !== 'string' || !normalizeIndianPhone(customer_phone)) {
+      return NextResponse.json({ success: false, error: 'Enter a valid 10-digit Indian mobile number' }, { status: 400 });
     }
 
     // Pay on Delivery is strictly disabled per business policy
@@ -301,6 +306,7 @@ export async function POST(request: NextRequest) {
       const syncedCust = await upsertCustomerRecord(
         {
           name: customer_name,
+          unverifiedContact: true,
           phone: customer_phone,
           email: customer_email || null,
           address: shipping_address,
@@ -370,25 +376,6 @@ export async function POST(request: NextRequest) {
       throw error;
     } finally {
       client.release();
-    }
-
-    // Synchronize customer profile into users table and push to Google Master Sheet
-    if (customer_phone) {
-      try {
-        await query(
-          `INSERT INTO users (full_name, phone, email, address, pincode, role)
-           VALUES ($1, $2, $3, $4, $5, 'retail_customer')
-           ON CONFLICT (phone) DO UPDATE 
-           SET full_name = EXCLUDED.full_name,
-               email = COALESCE(EXCLUDED.email, users.email),
-               address = COALESCE(EXCLUDED.address, users.address),
-               pincode = COALESCE(EXCLUDED.pincode, users.pincode),
-               updated_at = NOW()`,
-          [customer_name || 'Customer', customer_phone, customer_email || null, shipping_address || null, destination_pincode || null]
-        );
-      } catch (userSyncErr) {
-        console.warn('Customer profile sync warning:', userSyncErr);
-      }
     }
 
     await Promise.allSettled([
