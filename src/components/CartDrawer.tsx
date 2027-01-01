@@ -1886,7 +1886,7 @@ export default function CartDrawer() {
               </button>
 
               <a
-                href={`https://wa.me/919481318919?text=${encodeURIComponent(
+                href={`https://wa.me/919008462568?text=${encodeURIComponent(
                   `Hello FreshRoots Export, I would like to order my cart items:\n` +
                   items.map((i) => `• ${i.title} (${i.quantity}x) - ₹${i.total_price_inr}`).join('\n') +
                   `\nTotal: ₹${subtotal.toLocaleString('en-IN')}\nPlease confirm delivery & UPI payment.`
